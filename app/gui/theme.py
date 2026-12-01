@@ -149,3 +149,11 @@ QLabel#badgeSkip {{ background: #2E2E3E; color: {MUTED}; border-radius: 8px; pad
 QLabel#banner {{ background: #2E2312; border: 1px solid #7A5A1A; border-radius: 12px; padding: 10px; color: #FFD27A; }}
 QPlainTextEdit#log {{ font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 9pt; background: #0C0C12; }}
 """
+
+
+def stylesheet(arabic: bool = False) -> str:
+    """Use the bundled Arabic family for all widgets when the UI is in Arabic."""
+    if not arabic:
+        return QSS
+    return QSS.replace("font-family: 'Segoe UI Variable Text'",
+                       "font-family: 'Noto Sans Arabic', 'Segoe UI Variable Text'", 1)

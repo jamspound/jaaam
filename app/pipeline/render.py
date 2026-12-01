@@ -334,11 +334,12 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
     have_rn = prepare_job_assets(job_dir)
     fonts_dir = job_dir / "fonts"
     fonts_dir.mkdir(exist_ok=True)
-    from ..core.paths import FONTS
-    if FONTS.exists():
-        for f in FONTS.glob("*.ttf"):
-            if not (fonts_dir / f.name).exists():
-                shutil.copy(f, fonts_dir / f.name)
+    from ..core.paths import BUNDLED_FONTS, FONTS
+    for source_dir in (FONTS, BUNDLED_FONTS):
+        if source_dir.exists():
+            for f in source_dir.glob("*.ttf"):
+                if not (fonts_dir / f.name).exists():
+                    shutil.copy(f, fonts_dir / f.name)
 
     inputs = ["-ss", f"{t0:.4f}", "-t", f"{dur:.4f}", "-i", str(base)]
     g: list[str] = []

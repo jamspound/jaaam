@@ -4,7 +4,7 @@ from __future__ import annotations
 import difflib
 import re
 
-_PUNCT = re.compile(r"[^\w\s']", re.UNICODE)
+_PUNCT = re.compile(r"[^\w\s'\u064b-\u065f\u0670\u06d6-\u06ed]", re.UNICODE)
 
 
 def norm(text: str) -> str:

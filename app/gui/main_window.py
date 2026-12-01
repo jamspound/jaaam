@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication, QIcon
+from PySide6.QtGui import QAction, QDesktopServices, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QScrollArea,
@@ -14,13 +14,14 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
 
 from ..core import settings as settings_mod
 from ..core.job import Job
-from ..core.paths import DATA, IS_WIN, ROOT
+from ..core.paths import BUNDLED_FONTS, DATA, IS_WIN, ROOT
 from ..version import VERSION
 from .create_page import CreateTab, ProjectsPage
 from .remote_tab import RemoteTab, autostart_server
 from .review import ReviewTab
 from .system_page import SystemPage
-from .theme import QSS
+from .i18n import apply as apply_i18n, tr
+from .theme import QSS, stylesheet
 
 VIDEO_FILTER = "Videos (*.mp4 *.mov *.mkv *.m4v *.avi *.webm *.MP4 *.MOV)"
 
@@ -111,8 +112,10 @@ class SettingsTab(QScrollArea):
 
         g = QGroupBox("General")
         f = QFormLayout(g)
+        f.addRow("Interface language", cmb("ui_language", [("English", "en"), ("Arabic", "ar")]))
         f.addRow("Spoken language", cmb("language", [("Auto detect", "auto"), ("English", "en"), ("Hinglish (Hindi + English)", "hinglish"), ("Hindi", "hi"),
-                                                     ("Urdu", "ur"), ("Spanish", "es"), ("German", "de"),
+                                                     ("Urdu", "ur"), ("Arabic (Egyptian)", "ar"), ("Arabic", "ar"),
+                                                     ("Spanish", "es"), ("German", "de"),
                                                      ("French", "fr")]))
         f.addRow("Names / terms in your videos", line("vocabulary", "e.g. Meta Quest, Ray-Ban, Unreal Engine, Zaan"))
         f.addRow("", QLabel("Helps the speech model and proof-reader spell brands, products and your name correctly."))
@@ -274,7 +277,8 @@ class SettingsTab(QScrollArea):
             elif isinstance(w, QDoubleSpinBox):
                 s[k] = w.value()
         settings_mod.update(**{k: s[k] for k in self.w})
-        self.win.statusBar().showMessage("Settings saved", 3000)
+        self.win.set_ui_language(s.get("ui_language", "en"))
+        self.win.statusBar().showMessage(tr("Settings saved", self.win.ui_language), 3000)
 
     def connect_youtube(self):
         self.save()
@@ -357,9 +361,9 @@ class MainWindow(QMainWindow):
         self.phone_pill.setCheckable(True)
         self.phone_pill.clicked.connect(lambda: self.go("remote"))
         sv.addWidget(self.phone_pill, 0, Qt.AlignLeft)
-        foot = QLabel(f"v{VERSION}  ·  runs offline on your PC")
-        foot.setObjectName("navfoot")
-        sv.addWidget(foot)
+        self.navfoot = QLabel(f"v{VERSION}  ·  runs offline on your PC")
+        self.navfoot.setObjectName("navfoot")
+        sv.addWidget(self.navfoot)
         h.addWidget(side)
 
         self.stack = QStackedWidget()
@@ -404,6 +408,7 @@ class MainWindow(QMainWindow):
         MANAGER.subscribe(self.bridge.event.emit)
         self.tray = None
         autostart_server(self)
+        self.set_ui_language(self.cfg.get("ui_language", "en"))
         self.update_tray()
 
     def go(self, name: str):
@@ -415,6 +420,27 @@ class MainWindow(QMainWindow):
             b.setChecked(k == name)
         if name == "projects":
             self.projects.refresh()
+
+    def set_ui_language(self, language: str):
+        """Apply the saved UI language, RTL layout and bundled Arabic font."""
+        self.ui_language = "ar" if str(language).startswith("ar") else "en"
+        direction = Qt.RightToLeft if self.ui_language == "ar" else Qt.LeftToRight
+        self.setLayoutDirection(direction)
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(direction)
+            app.setStyleSheet(stylesheet(self.ui_language == "ar"))
+        if self.ui_language == "ar":
+            font = BUNDLED_FONTS / "NotoSansArabic.ttf"
+            if font.exists() and not getattr(self, "_arabic_font_loaded", False):
+                font_id = QFontDatabase.addApplicationFont(str(font))
+                self._arabic_font_loaded = bool(QFontDatabase.applicationFontFamilies(font_id))
+        apply_i18n(self, self.ui_language)
+        self.navfoot.setText(f"v{VERSION}  ·  {tr('runs offline on your PC', self.ui_language)}")
+        if hasattr(self, "create"):
+            self.create.stepper.set_language(self.ui_language)
+        if self.statusBar().currentMessage() in ("Ready - drop a video to start", "جاهز — اسحب فيديو للبدء"):
+            self.statusBar().showMessage(tr("Ready - drop a video to start", self.ui_language))
 
     def log(self, msg: str):
         """Safe from any thread (phone server, workers): the text box is only touched on the GUI thread.
@@ -439,8 +465,8 @@ class MainWindow(QMainWindow):
                     self.review.task and self.review.task.isRunning()):
                 self.review.load(Job(self.review.job.dir))
             if self.tray and not self.isVisible():
-                self.tray.showMessage("OnDaGo", f"{t.get('label')} {'finished' if t['state'] == 'done' else 'failed'}",
-                                      self.icon, 5000)
+                result = tr("finished" if t["state"] == "done" else "failed", self.ui_language)
+                self.tray.showMessage("OnDaGo", f"{t.get('label')} {result}", self.icon, 5000)
 
     def open_job(self, job: Job, focus: str | None = None):
         self.current_job = job
@@ -448,25 +474,25 @@ class MainWindow(QMainWindow):
         self.go("review")
 
     def notify(self, title: str, msg: str):
-        self.statusBar().showMessage(f"{title}: {msg}", 15000)
+        self.statusBar().showMessage(f"{tr(title, self.ui_language)}: {tr(msg, self.ui_language)}", 15000)
         QApplication.alert(self)
 
     # ------------------------------------------------------------ tray / background
     def update_tray(self):
         from ..remote.server import get_server
         on = get_server().running()
-        self.phone_pill.setText("●  Phone app on" if on else "○  Phone app off")
+        self.phone_pill.setText(tr("●  Phone app on" if on else "○  Phone app off", self.ui_language))
         self.phone_pill.setChecked(on)
         want = on and QSystemTrayIcon.isSystemTrayAvailable()
         if want and self.tray is None:
             self.tray = QSystemTrayIcon(self.icon, self)
-            self.tray.setToolTip("OnDaGo Editor - phone app on")
+            self.tray.setToolTip(tr("OnDaGo Editor - phone app on", self.ui_language))
             m = QMenu()
-            a_open = QAction("Open OnDaGo", m)
+            a_open = QAction(tr("Open OnDaGo", self.ui_language), m)
             a_open.triggered.connect(self.show_front)
-            a_copy = QAction("Copy phone link", m)
+            a_copy = QAction(tr("Copy phone link", self.ui_language), m)
             a_copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(get_server().best_url()))
-            a_quit = QAction("Quit (phone app stops)", m)
+            a_quit = QAction(tr("Quit (phone app stops)", self.ui_language), m)
             a_quit.triggered.connect(self.quit_app)
             for a in (a_open, a_copy, a_quit):
                 m.addAction(a)
@@ -492,9 +518,11 @@ class MainWindow(QMainWindow):
             self.hide()
             if not self._tray_hint:
                 self._tray_hint = True
-                self.tray.showMessage("OnDaGo keeps running", "Your phone can still reach it. " + (
-                    "Click the OnDaGo icon in the menu bar to quit." if sys.platform == "darwin" else
-                    "Right-click the tray icon to quit."), self.icon, 6000)
+                hint = "Click the OnDaGo icon in the menu bar to quit." if sys.platform == "darwin" else \
+                    "Right-click the tray icon to quit."
+                self.tray.showMessage(tr("OnDaGo keeps running", self.ui_language),
+                                      tr("Your phone can still reach it. ", self.ui_language) +
+                                      tr(hint, self.ui_language), self.icon, 6000)
             return
         self.quit_app()
         e.accept()
@@ -545,7 +573,8 @@ def run(background: bool = False):
         app.applicationStateChanged.connect(
             lambda st: w.show_front() if st == Qt.ApplicationActive and not w.isVisible() else None)
     if background and w.tray is not None:
-        w.tray.showMessage("OnDaGo is running", "The phone app is on. Open me from the tray icon.", w.icon, 5000)
+        w.tray.showMessage(tr("OnDaGo is running", w.ui_language),
+                           tr("The phone app is on. Open me from the tray icon.", w.ui_language), w.icon, 5000)
     else:
         w.show()
     sys.exit(app.exec())

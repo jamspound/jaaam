@@ -113,8 +113,9 @@ def analyze(job: Job, cfg: dict, log: Log, progress: Prog) -> None:
     planner.prepare(lambda x, m: p(0.02 + 0.2 * x, f"Downloading LLM: {m}"))
 
     script = cfg.get("caption_script", "auto")
-    hinglish = script != "native" and (script == "hinglish" or cfg.get("language") == "hinglish"
-                                       or tr["language"] in ("hi", "ur", "hinglish"))
+    forced_arabic = cfg.get("language") == "ar"
+    hinglish = not forced_arabic and script != "native" and (
+        script == "hinglish" or cfg.get("language") == "hinglish" or tr["language"] in ("hi", "ur", "hinglish"))
     if hinglish and tr["segments"]:
         from .hinglish import to_hinglish
         p(0.22, "Converting captions to Hinglish (Roman script)")
@@ -124,7 +125,8 @@ def analyze(job: Job, cfg: dict, log: Log, progress: Prog) -> None:
         from .transcript_fix import fix_transcript
         p(0.23, "Proof-reading the transcript (names, English words)")
         fix_transcript(tr, planner.llm, planner.model, cfg.get("vocabulary", ""),
-                       "Hinglish in Roman letters" if hinglish else "", log=log)
+                       "Hinglish in Roman letters" if hinglish else
+                       "Arabic (Egyptian)" if tr["language"] == "ar" else "", log=log)
     job.save_json("transcript.json", tr)
     cfg = {**cfg, "_language": "hinglish (Hindi + English, Roman script)" if hinglish else tr["language"]}
     planner.cfg = cfg
@@ -360,7 +362,7 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
         geo = layout_mod.geometry(lm, W, H, base_info)
         by = _styled(broll, lm, cfg)
         ass = captions.write(job.path("captions_youtube.ass"),
-                             captions.build_ass(words, callouts, W, H, cfg.get("caption_style", "bold_pop"), kw,
+                             captions.build_ass(words, callouts, W, H, cfg.get("caption_style", "cinema"), kw,
                                                 show_captions=caption_flags(plan, cfg)["youtube"],
                                                 cta=cfg.get("cta_youtube", ""), duration=tl.duration,
                                                 cards=_cards(by, 0.0, tl.duration, geo, lm, W, H),
@@ -399,7 +401,7 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
         geo = layout_mod.geometry(lm, 1080, 1920, base_info)
         by = _styled(broll, lm, cfg)
         ass = captions.write(job.path("captions_reel.ass"),
-                             captions.build_ass(rw, rc, 1080, 1920, cfg.get("caption_style", "bold_pop"), kw, hook=hook,
+                             captions.build_ass(rw, rc, 1080, 1920, cfg.get("caption_style", "cinema"), kw, hook=hook,
                                                 show_captions=caption_flags(plan, cfg)["reel"],
                                                 cta=cfg.get("cta_reel", ""), duration=t1 - t0,
                                                 cards=_cards(by, t0, t1, geo, lm, 1080, 1920)))

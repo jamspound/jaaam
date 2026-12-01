@@ -12,6 +12,7 @@ from ..core.paths import MODELS
 # Whisper is trained to drop disfluencies. A filler-heavy prompt nudges it to keep them.
 FILLER_PROMPT = "Umm, so, uh, I was like, hmm, thinking... Uh, yeah. Okay, um, let's, uh, start."
 FILLER_PROMPT_HI = "अं, तो, उम्म... मतलब, हम्म, ठीक है। Okay, so आज हम video edit करेंगे, uh, चलो start करते हैं।"
+FILLER_PROMPT_AR = "إزيك يا جماعة، النهاردة هنلعب لعبة جديدة."
 
 # best -> worst; first one CTranslate2 actually supports on this machine wins
 CUDA_PREF = ["int8_float16", "float16", "int8_bfloat16", "bfloat16", "int8_float32", "int8", "float32"]
@@ -136,7 +137,8 @@ def transcribe(wav: Path, model_name: str = "large-v3-turbo", language: str = "a
             language = "hi"
         model = model or load_whisper(model_name, compute_type, log)
         lang_arg = None if language in ("", "auto") else language
-        prompt = FILLER_PROMPT_HI if language in ("hi", "ur") else FILLER_PROMPT
+        prompt = FILLER_PROMPT_AR if language == "ar" else (
+            FILLER_PROMPT_HI if language in ("hi", "ur") else FILLER_PROMPT)
         label = None
     try:
         kw = {}

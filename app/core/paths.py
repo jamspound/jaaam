@@ -20,6 +20,7 @@ DATA = ROOT / "data"
 JOBS = DATA / "jobs"
 CACHE = DATA / "cache"
 FONTS = MODELS / "fonts"
+BUNDLED_FONTS = ROOT / "app" / "gui" / "fonts"
 CONFIG = ROOT / "config"
 
 IS_WIN = os.name == "nt"
@@ -82,6 +83,9 @@ def ollama_bin() -> str | None:
 
 
 def font_path(name: str) -> Path:
+    bundled = BUNDLED_FONTS / name
+    if bundled.exists():
+        return bundled
     p = FONTS / name
     if p.exists():
         return p

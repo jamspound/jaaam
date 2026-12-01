@@ -324,13 +324,14 @@ def render_clip(job: Job, c: dict, info: dict, tr: dict, cfg: dict, log: Log, pr
 def _vertical(job: Job, clip: Path, c: dict, dur: float, info: dict, tr: dict, cfg: dict, mode: str, base: str,
               log: Log, prog: Callable[[float], None]) -> Path:
     from . import captions
-    from ..core.paths import FONTS
+    from ..core.paths import BUNDLED_FONTS, FONTS
     fonts = job.dir / "fonts"
     fonts.mkdir(exist_ok=True)
-    if FONTS.exists():
-        for f in FONTS.glob("*.ttf"):
-            if not (fonts / f.name).exists():
-                shutil.copy(f, fonts / f.name)
+    for source_dir in (FONTS, BUNDLED_FONTS):
+        if source_dir.exists():
+            for f in source_dir.glob("*.ttf"):
+                if not (fonts / f.name).exists():
+                    shutil.copy(f, fonts / f.name)
     if mode == "crop":
         g = "[0:v]scale=-2:1920,crop=1080:1920,setsar=1[v0]"
     else:  # whole picture, on a blurred copy of itself
@@ -341,7 +342,7 @@ def _vertical(job: Job, clip: Path, c: dict, dur: float, info: dict, tr: dict, c
     ass_name = ""
     if cfg.get("clips_captions", True) and (words or c.get("hook")):
         ass = captions.write(job.dir / f"{base}.ass", captions.build_ass(
-            words, [], 1080, 1920, cfg.get("caption_style", "bold_pop"), [], hook=c.get("hook", ""),
+            words, [], 1080, 1920, cfg.get("caption_style", "cinema"), [], hook=c.get("hook", ""),
             show_captions=bool(words) and cfg.get("captions", True), duration=dur))
         ass_name = ass.name
     if ass_name:

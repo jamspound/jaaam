@@ -18,12 +18,17 @@ SCHEMA = {
     "required": ["lines"],
 }
 
-SYSTEM = ("You are a meticulous subtitle proof-reader for Indian YouTube creators. You fix speech-recognition "
-          "mistakes only. Reply only with JSON.")
+SYSTEM = ("You are a meticulous subtitle proof-reader. Fix speech-recognition mistakes only. "
+          "Reply only with JSON.")
 
 
 def _norm(t: str) -> str:
-    return re.sub(r"[^\w']", "", t.lower())
+    return re.sub(r"[^\w'\u064b-\u065f\u0670\u06d6-\u06ed]", "", t.lower())
+
+
+def _preserve_arabic_punctuation(old: str, new: str) -> str:
+    marks = re.search(r"[،؛؟۔…]+$", old)
+    return new + marks.group(0) if marks and not re.search(r"[،؛؟۔…]$", new) else new
 
 
 def realign(words: list[dict], new_text: str) -> list[dict]:
@@ -38,10 +43,12 @@ def realign(words: list[dict], new_text: str) -> list[dict]:
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
             for k in range(i2 - i1):
-                out.append({**words[i1 + k], "w": new[j1 + k]})
+                # Keep the ASR token verbatim when only punctuation/diacritics differ after normalization.
+                out.append(words[i1 + k])
         elif op == "replace" and (i2 - i1) == (j2 - j1):  # same count: one-to-one, keep exact timings
             for k in range(i2 - i1):
-                out.append({**words[i1 + k], "w": new[j1 + k]})
+                out.append({**words[i1 + k], "w": _preserve_arabic_punctuation(
+                    words[i1 + k]["w"], new[j1 + k])})
         elif op == "replace":
             src, dst = words[i1:i2], new[j1:j2]
             s0, e0 = src[0]["s"], src[-1]["e"]
@@ -76,9 +83,12 @@ def fix_transcript(transcript: dict, llm, model: str, vocabulary: str = "", styl
     for b in range(0, len(segs), batch):
         chunk = segs[b:b + batch]
         lines = "\n".join(f'{{"id": {s["id"]}, "text": {s["text"]!r}}}' for s in chunk)
+        arabic = "arabic" in style.lower() or "العربية" in style
         prompt = (
-            "Fix speech-recognition mistakes in these subtitle lines.\n"
-            "Rules:\n"
+            ("صحّح أخطاء التعرّف الصوتي الواضحة فقط في هذه السطور العربية. لا تترجم ولا تحوّل النص إلى أحرف لاتينية. "
+             "حافظ على الحروف العربية والحركات وعلامات الترقيم العربية كما هي، بما فيها ، و؟. أعد JSON فقط.\n"
+             if arabic else "Fix speech-recognition mistakes in these subtitle lines.\n")
+            + "Rules:\n"
             "- Only fix words that were clearly mis-heard: brand/product names, English words spelled "
             "phonetically (kompaikt -> compact, sirph -> sirf, aakchuli -> actually, reban -> Ray-Ban), "
             "numbers, broken words.\n"
@@ -97,6 +107,13 @@ def fix_transcript(transcript: dict, llm, model: str, vocabulary: str = "", styl
             new = by_id.get(s["id"], "").strip()
             if not new or new == s["text"]:
                 continue
+            if arabic:
+                old_marks = len(re.findall(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", s["text"]))
+                new_marks = len(re.findall(r"[\u064b-\u065f\u0670\u06d6-\u06ed]", new))
+                old_arabic = bool(re.search(r"[\u0600-\u06ff]", s["text"]))
+                new_arabic = bool(re.search(r"[\u0600-\u06ff]", new))
+                if (old_arabic and not new_arabic) or new_marks < old_marks:
+                    continue
             ratio = difflib.SequenceMatcher(None, s["text"].lower(), new.lower()).ratio()
             n_old, n_new = len(s["text"].split()), len(new.split())
             if ratio < 0.55 or abs(n_new - n_old) > max(2, n_old * 0.3):

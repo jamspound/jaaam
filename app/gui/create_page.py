@@ -15,6 +15,7 @@ from ..core import presets as presets_mod
 from ..core import settings as settings_mod
 from ..core.job import Job
 from ..core.paths import DATA
+from .i18n import tr
 from .workers import Task
 
 VIDEO_FILTER = "Videos (*.mp4 *.mov *.mkv *.m4v *.avi *.webm *.MP4 *.MOV)"
@@ -49,10 +50,11 @@ VIDEO_EXT = (".mp4", ".mov", ".mkv", ".m4v", ".avi", ".webm", ".ts", ".flv")
 class DropZone(QFrame):
     """Drop / pick one video, or several clips (they're joined in order into one edit)."""
 
-    def __init__(self, on_file):
+    def __init__(self, on_file, win=None):
         super().__init__()
         self.setObjectName("drop")
         self.on_file = on_file
+        self.win = win
         self.setAcceptDrops(True)
         self.setMinimumHeight(170)
         self.setCursor(Qt.PointingHandCursor)
@@ -66,7 +68,8 @@ class DropZone(QFrame):
         lay.addStretch()
 
     def mousePressEvent(self, e):
-        fs, _ = QFileDialog.getOpenFileNames(self, "Choose raw video (or several clips)", "", VIDEO_FILTER)
+        fs, _ = QFileDialog.getOpenFileNames(
+            self, tr("Choose raw video (or several clips)", getattr(self.win, "ui_language", "en")), "", VIDEO_FILTER)
         if fs:
             self.on_file(fs)
 
@@ -121,24 +124,31 @@ class PresetCard(QFrame):
 class Stepper(QWidget):
     def __init__(self):
         super().__init__()
+        self.language = "en"
+        self.progress = 0.0
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
         self.labels = []
         for i, (name, _) in enumerate(STEPS):
-            lb = label(f"{i + 1}  {name}", "pill")
+            lb = label(f"{i + 1}  {tr(name, self.language)}", "pill")
             lay.addWidget(lb)
             self.labels.append(lb)
         lay.addStretch()
 
     def set_progress(self, p: float):
+        self.progress = p
         cur = next((i for i, (_, end) in enumerate(STEPS) if p < end), len(STEPS) - 1)
         for i, lb in enumerate(self.labels):
             name = STEPS[i][0]
             lb.setObjectName("pillAccent" if i <= cur else "pill")
-            lb.setText(f"{'✓' if i < cur else i + 1}  {name}")
+            lb.setText(f"{'✓' if i < cur else i + 1}  {tr(name, self.language)}")
             lb.style().unpolish(lb)
             lb.style().polish(lb)
+
+    def set_language(self, language: str):
+        self.language = "ar" if str(language).startswith("ar") else "en"
+        self.set_progress(self.progress)
 
 
 # ------------------------------------------------------------------ Create
@@ -169,7 +179,7 @@ class CreateTab(QScrollArea):
                             "YouTube video and a Reel.", "muted", True))
 
         # ---- source
-        self.drop = DropZone(self.set_file)
+        self.drop = DropZone(self.set_file, win)
         col.addWidget(self.drop)
         self.filecard = QFrame()
         self.filecard.setObjectName("filecard")
@@ -381,7 +391,8 @@ class CreateTab(QScrollArea):
                           ("Upside down", "180")], str(s.get("rotation", "auto")))
         row(v, "Orientation", self.rot)
         self.lang = combo([("Auto detect", "auto"), ("Hinglish", "hinglish"), ("English", "en"), ("Hindi", "hi"),
-                           ("Urdu", "ur"), ("Spanish", "es"), ("German", "de"), ("French", "fr")], s.get("language", "auto"))
+                           ("Urdu", "ur"), ("Arabic (Egyptian)", "ar"), ("Arabic", "ar"),
+                           ("Spanish", "es"), ("German", "de"), ("French", "fr")], s.get("language", "auto"))
         row(v, "Language", self.lang)
         self.screen = combo([("Auto-detect", "auto"), ("Always", "on"), ("Never", "off")], s.get("screen_mode", "auto"))
         self.screen.setToolTip("Screen recordings / tutorials: silent parts where something happens on screen are "
@@ -391,10 +402,11 @@ class CreateTab(QScrollArea):
         grid.addWidget(fr, 0, 0)
 
         fr, v = group("🎨  Look")
-        self.cap = combo([("Bold pop", "bold_pop"), ("Clean box", "clean"), ("Minimal", "minimal"), ("No captions", "off")],
+        self.cap = combo([("Bold pop", "bold_pop"), ("Clean box", "clean"), ("Minimal", "minimal"),
+                          ("Cinema", "cinema"), ("No captions", "off")],
                          s["caption_style"] if s.get("captions", True) else "off")
         row(v, "Captions", self.cap)
-        self._cap_style = s.get("caption_style", "bold_pop")
+        self._cap_style = s.get("caption_style", "cinema")
         self.o_cap.toggled.connect(self._cap_chip)
         self.cap.currentIndexChanged.connect(self._cap_combo)
         self.script = combo([("Auto", "auto"), ("Hinglish (Roman)", "hinglish"), ("Native script", "native")],
@@ -480,7 +492,8 @@ class CreateTab(QScrollArea):
 
     def _toggle_adv(self, on: bool):
         self.adv.setVisible(on)
-        self.adv_btn.setText("Advanced options  ▴" if on else "Advanced options  ▾")
+        self.adv_btn.setText(tr("Advanced options  ▴" if on else "Advanced options  ▾",
+                                getattr(self.win, "ui_language", "en")))
 
     def _dood_enable(self, on: bool):
         for w in (self.dens, self.c_outline, self.c_cdood):
@@ -506,7 +519,7 @@ class CreateTab(QScrollArea):
             "remove_fillers": self.c_fill.isChecked(), "remove_silences": self.c_sil.isChecked(),
             "remove_retakes": self.c_ret.isChecked(), "captions": cap != "off",
             "remove_false_starts": self.c_fs.isChecked(), "broll_license": self.blic.currentData(),
-            "caption_style": cap if cap != "off" else self.win.cfg.get("caption_style", "bold_pop"),
+            "caption_style": cap if cap != "off" else self.win.cfg.get("caption_style", "cinema"),
             "caption_script": self.script.currentData(), "zoom_style": self.zoom.currentData(),
             "smooth_zoom": self.c_push.isChecked(), "callouts": self.c_call.isChecked(),
             "progress_bar": self.c_bar.isChecked(), "sfx": self.c_sfx.isChecked(), "color_grade": self.c_grade.isChecked(),
@@ -558,7 +571,7 @@ class CreateTab(QScrollArea):
         cur = presets_mod.detect(self.values())
         for pid, c in self.cards.items():
             c.set_selected(pid == cur)
-        self.preset_state.setText("Custom" if cur == "custom" else "")
+        self.preset_state.setText(tr("Custom", getattr(self.win, "ui_language", "en")) if cur == "custom" else "")
         self.preset_state.setVisible(cur == "custom")
 
     # ------------------------------------------------------------ file
@@ -571,7 +584,8 @@ class CreateTab(QScrollArea):
         self._show_files()
 
     def _add_clips(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, "Add clips to this edit", "", VIDEO_FILTER)
+        fs, _ = QFileDialog.getOpenFileNames(
+            self, tr("Add clips to this edit", getattr(self.win, "ui_language", "en")), "", VIDEO_FILTER)
         if fs:
             self.paths += [f for f in fs if f not in self.paths]
             self._show_files()
@@ -591,12 +605,13 @@ class CreateTab(QScrollArea):
         return super().eventFilter(obj, ev)
 
     def _show_files(self, relist: bool = True):
+        language = getattr(self.win, "ui_language", "en")
         self.path = self.paths[0]
         multi = len(self.paths) > 1
         self.drop.hide()
         self.filecard.show()
-        self.fname.setText(f"{len(self.paths)} clips, joined in this order" if multi else Path(self.path).name)
-        self.fmeta.setText("Reading video…")
+        self.fname.setText(f"{len(self.paths)}{tr(' clips, joined in this order', language)}" if multi else Path(self.path).name)
+        self.fmeta.setText(tr("Reading video…", language))
         self.thumb.setText("🎞️")
         self.start.setEnabled(True)
         if relist:
@@ -611,7 +626,7 @@ class CreateTab(QScrollArea):
         self.cliplist.setVisible(multi)
         t = Task(_probe_and_thumb, list(self.paths))
         t.done.connect(self._file_info)
-        t.failed.connect(lambda e: self.fmeta.setText("Couldn't read this file"))
+        t.failed.connect(lambda e: self.fmeta.setText(tr("Couldn't read this file", language)))
         self._probe = t
         t.start()
 
@@ -620,17 +635,19 @@ class CreateTab(QScrollArea):
         if not infos:
             return
         info = infos[0]
-        shape = "vertical" if info["height"] > info["width"] else "landscape"
+        language = getattr(self.win, "ui_language", "en")
+        shape = tr("vertical" if info["height"] > info["width"] else "landscape", language)
         total = sum(i["duration"] for i in infos)
         extra = ""
         if len(infos) > 1:
             same = len({(i["width"], i["height"], round(i["fps"])) for i in infos}) == 1
-            extra = "  ·  same format, joined without re-encoding" if same else \
-                f"  ·  mixed formats: all matched to {info['width']}×{info['height']}"
+            extra = tr("  ·  same format, joined without re-encoding", language) if same else \
+                f"  ·  {tr('mixed formats: all matched to', language)} {info['width']}×{info['height']}"
         self.fmeta.setText(f"{fmt_dur(total)}  ·  {info['width']}×{info['height']} {shape}  ·  "
                            f"{info['fps']:.0f} fps{extra}")
         if total > 25 * 60 and self.make.currentData() == "edit":
-            self.fmeta.setText(self.fmeta.text() + "\nLong video or stream? Choose “The best clips” under Make.")
+            self.fmeta.setText(self.fmeta.text() + "\n" + tr(
+                "Long video or stream? Choose “The best clips” under Make.", language))
         if thumb:
             pm = QPixmap(thumb)
             if not pm.isNull():
@@ -641,7 +658,8 @@ class CreateTab(QScrollArea):
         self.orow_w.setVisible(not clips)
         self.clips_w.setVisible(clips)
         self.clips_hint.setVisible(clips)
-        self.start.setText("✂️  Find my best clips" if clips else "✨  Edit my video")
+        self.start.setText(tr("✂️  Find my best clips" if clips else "✨  Edit my video",
+                              getattr(self.win, "ui_language", "en")))
 
     # ------------------------------------------------------------ run
     def collect(self) -> dict:
@@ -657,14 +675,16 @@ class CreateTab(QScrollArea):
         self.paths = [p for p in self.paths if Path(p).exists()] or [self.path]
         cfg = self.collect()
         if cfg["make"] != "clips" and not (cfg["output_youtube"] or cfg["output_reel"]):
-            QMessageBox.warning(self, "Nothing to make", "Pick YouTube, Reel or both.")
+            language = getattr(self.win, "ui_language", "en")
+            QMessageBox.warning(self, tr("Nothing to make", language), tr("Pick YouTube, Reel or both.", language))
             return
         job = Job.create(self.paths if len(self.paths) > 1 else self.path, make=cfg["make"])
         self.win.current_job = self.last_job = job
         self.start.setEnabled(False)
-        self.start.setText("Editing…")
+        language = getattr(self.win, "ui_language", "en")
+        self.start.setText(tr("Editing…", language))
         self.prog.show()
-        self.p_title.setText(("Finding the best clips in " if cfg["make"] == "clips" else "Editing ") +
+        self.p_title.setText(tr("Finding the best clips in " if cfg["make"] == "clips" else "Editing ", language) +
                              (f"{len(self.paths)} clips" if len(self.paths) > 1 else Path(self.path).name))
         for i in range(self.done_row.count()):
             w = self.done_row.itemAt(i).widget()
@@ -690,7 +710,7 @@ class CreateTab(QScrollArea):
         self.bar.setValue(int(p * 1000))
         self.stepper.set_progress(p)
         if msg:
-            self.status.setText(msg)
+            self.status.setText(tr(msg, getattr(self.win, "ui_language", "en")))
 
     def _end(self):
         self._clock.stop()
@@ -698,6 +718,7 @@ class CreateTab(QScrollArea):
         self._make_changed()
 
     def finished(self, job: Job, stage: str):
+        language = getattr(self.win, "ui_language", "en")
         self._end()
         job = Job(job.dir)
         self.last_job = job
@@ -706,28 +727,31 @@ class CreateTab(QScrollArea):
         if stage == "rendered" and job.plan.get("mode") == "clips":
             n = len([c for c in job.plan.get("clips", []) if c.get("enabled", True)])
             self.stepper.set_progress(1.0)
-            self.p_title.setText(f"{n} clip(s) ready 🎉" if n else "No clips found")
-            self.status.setText(f"Saved to {job.plan.get('export_dir', '')}")
+            self.p_title.setText(f"{n}{tr(' clip(s) ready 🎉', language)}" if n else tr("No clips found", language))
+            self.status.setText(f"{tr('Saved to ', language)}{job.plan.get('export_dir', '')}")
             self.b_watch.show()
             self.b_folder.show()
-            self.win.notify("Clips ready", f"{n} clip(s) saved to {job.plan.get('export_dir', '')}")
+            self.win.notify(tr("Clips ready", language),
+                            f"{n}{tr(' clip(s) saved to ', language)}{job.plan.get('export_dir', '')}")
         elif stage == "rendered":
             self.stepper.set_progress(1.0)
-            self.p_title.setText("Your edit is ready 🎉")
-            self.status.setText(f"Saved to {job.plan.get('export_dir', '')}")
+            self.p_title.setText(tr("Your edit is ready 🎉", language))
+            self.status.setText(f"{tr('Saved to ', language)}{job.plan.get('export_dir', '')}")
             self.b_watch.show()
             self.b_folder.show()
-            self.win.notify("Edit finished", f"Saved to {job.plan.get('export_dir', '')}")
+            self.win.notify(tr("Edit finished", language),
+                            f"{tr('Saved to ', language)}{job.plan.get('export_dir', '')}")
         else:
             n = sum(1 for s in job.plan.get("broll", []) if s["status"] == "needs_input")
-            self.p_title.setText("Your input is needed" if n else "Ready for your review")
-            self.status.setText(f"{n} moment(s) need B-roll - choose in Review." if n else "Check it and press Render.")
+            self.p_title.setText(tr("Your input is needed" if n else "Ready for your review", language))
+            self.status.setText(f"{n}{tr(' moment(s) need B-roll - choose in Review.', language)}" if n else
+                                tr("Check it and press Render.", language))
             self.b_watch.show()
             self.win.open_job(job, focus="broll" if n else None)
 
     def failed(self, err: str):
         self._end()
-        self.p_title.setText("Something went wrong")
+        self.p_title.setText(tr("Something went wrong", getattr(self.win, "ui_language", "en")))
         self.status.setText(err[:300] + "  (details in Log)")
 
     def _open_out(self):

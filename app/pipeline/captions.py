@@ -28,6 +28,7 @@ class Style:
     word_highlight: bool = True
     pop: bool = True
     outline_col: str = "&H00000000"  # outline colour, or the BOX colour when border_style == 3
+    animate: bool = True
 
 
 STYLES = {
@@ -37,6 +38,8 @@ STYLES = {
                    "&H00000000", 6, 4, True, False, "&H60000000"),
     "minimal": Style("Poppins-SemiBold.ttf", False, 0.032, 0.055, "&H00FFFFFF", "&H00FFFFFF", "&H00FFFFFF", 2.5, 1.5,
                      1, "&H80000000", 8, 5, False, False),
+    "cinema": Style("NotoSansArabic.ttf", False, 0.042, 0.062, "&H00FFFFFF", "&H00FFFFFF", "&H00FFFFFF", 1.2, 1.3,
+                    1, "&H80000000", 48, 48, False, False, "&H00000000", False),
 }
 CALLOUT_FONT = "Anton-Regular.ttf"
 
@@ -66,7 +69,7 @@ def chunk_words(words: list[dict], max_words: int, max_chars: int) -> list[list[
         if cur:
             gap = w["s"] - cur[-1]["e"]
             text_len = sum(len(x["w"]) + 1 for x in cur) + len(w["w"])
-            if len(cur) >= max_words or text_len > max_chars or gap > 0.35 or cur[-1]["w"][-1:] in ".?!,;:":
+            if len(cur) >= max_words or text_len > max_chars or gap > 0.35 or cur[-1]["w"][-1:] in ".?!,;:،؛؟۔":
                 chunks.append(cur)
                 cur = []
         cur.append(w)
@@ -75,7 +78,7 @@ def chunk_words(words: list[dict], max_words: int, max_chars: int) -> list[list[
     return chunks
 
 
-def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_name: str = "bold_pop",
+def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_name: str = "cinema",
               keywords: list[str] | None = None, hook: str = "", show_captions: bool = True,
               cta: str = "", duration: float = 0.0, cards: list[dict] | None = None,
               regions: list[tuple[float, float, int]] | None = None) -> str:
@@ -90,7 +93,7 @@ def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_nam
     call_size = int(W * (0.095 if portrait else 0.058))
     call_margin = int(H * (0.17 if portrait else 0.07))
     outline = st.outline * W / 1080 * (1.0 if portrait else 0.75)
-    kw = {norm(k) for k in (keywords or []) if k}
+    kw = set() if style_name == "cinema" else {norm(k) for k in (keywords or []) if k}
 
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -113,7 +116,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ev: list[str] = []
     if show_captions and words:
         max_words = st.max_words_port if portrait else st.max_words_land
-        max_chars = 18 if portrait else 34
+        max_chars = (84 if style_name == "cinema" else 18) if portrait else (84 if style_name == "cinema" else 34)
         chunks = chunk_words(words, max_words, max_chars)
         for ci, ch in enumerate(chunks):
             c_start = ch[0]["s"]
@@ -126,6 +129,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             where = f"{{\\an2\\pos({rx},{H - margin_v})\\fs{int(size * 0.8)}}}" if rx is not None else ""
             if not st.word_highlight:
                 body = " ".join(_kw(t, w, kw, st) for t, w in zip(texts, ch))
+                if style_name == "cinema":
+                    body = _wrap_phrase(" ".join(texts), 42)
                 ev.append(f"Dialogue: 0,{ts(c_start)},{ts(c_end)},Cap,,0,0,0,,{where}{_pop(st)}{body}")
                 continue
             for i, w in enumerate(ch):
@@ -172,7 +177,24 @@ def _kw(text: str, w: dict, kw: set[str], st: Style) -> str:
     return text
 
 
+def _wrap_phrase(text: str, limit: int) -> str:
+    """Wrap subtitle phrases to at most two readable lines without splitting words."""
+    lines: list[str] = []
+    current = ""
+    for word in text.split():
+        if current and len(current) + 1 + len(word) > limit and len(lines) < 1:
+            lines.append(current)
+            current = word
+        else:
+            current = f"{current} {word}".strip()
+    if current:
+        lines.append(current)
+    return r"\N".join(lines[:2])
+
+
 def _pop(st: Style) -> str:
+    if not st.animate:
+        return ""
     return "{\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)}" if st.pop else "{\\fad(60,0)}"
 
 
