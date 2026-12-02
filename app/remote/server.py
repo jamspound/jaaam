@@ -65,7 +65,8 @@ OPTION_KEYS = ["language", "remove_fillers", "remove_silences", "remove_retakes"
                "reel_mode", "review_before_render", "doodles", "doodle_density", "doodle_outline", "doodle_ai",
                "callout_doodles", "broll_layout", "max_pause", "preset", "vox_graphics", "vox_density",
                "text_behind", "screen_mode", "remove_false_starts", "broll_license", "make",
-               "clips_count", "clips_vertical", "clips_captions"]
+               "clips_count", "clips_vertical", "clips_captions", "content_category", "stickers_enabled",
+               "sticker_density"]
 
 
 def _safe_job(name: str) -> Job:
@@ -586,7 +587,12 @@ def create_app(server: RemoteServer) -> FastAPI:
     @app.get("/api/options", dependencies=[Depends(authed)])
     def options():
         cfg = settings.load()
-        return {k: cfg.get(k) for k in OPTION_KEYS}
+        return {**{k: cfg.get(k) for k in OPTION_KEYS}, "ui_language": cfg.get("ui_language", "en")}
+
+    @app.get("/api/content-categories", dependencies=[Depends(authed)])
+    def content_categories():
+        from ..core.content_categories import categories as load_categories
+        return {"categories": load_categories()}
 
     @app.put("/api/options", dependencies=[Depends(authed)])
     async def save_options(req: Request):

@@ -9,10 +9,10 @@ import shutil
 from pathlib import Path
 from typing import Callable
 
-from ..core import ffmpeg
+from ..core import content_categories, ffmpeg
 from ..core.job import Job
 from ..core.text import truncate_text
-from . import captions, cuts, face, render, restarts
+from . import captions, cuts, face, render, restarts, stickers
 from . import layout as layout_mod
 from .broll import BrollResolver, build_slots
 from .planner import Planner, fmt_time
@@ -35,6 +35,16 @@ class Stages:
     def sub(self, name: str) -> Prog:
         base = sum(self.w[k] for k in self.order[: self.order.index(name)])
         return lambda p, msg="": self.cb(min(1.0, base + self.w[name] * max(0.0, min(1.0, p))), msg)
+
+
+def snapshot_content_category(job: Job, cfg: dict) -> dict | None:
+    """Keep a job's selected look stable across later review re-renders."""
+    if "_content_category_snapshot" not in job.plan:
+        selected = content_categories.get(cfg.get("content_category"))
+        job.plan["_content_category_snapshot"] = selected
+        job.plan["content_category"] = selected["id"] if selected else ""
+        job.save()
+    return job.plan.get("_content_category_snapshot")
 
 
 # =================================================================== ANALYZE
@@ -310,6 +320,7 @@ def _edit_words(job: Job, tl: Timeline, excluded_ranges) -> list[dict]:
 
 def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
     plan = job.plan
+    content_theme = snapshot_content_category(job, cfg)
     info = plan["media"]
     want_yt = cfg.get("output_youtube", True)
     want_reel = cfg.get("output_reel", True)
@@ -356,6 +367,20 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
     dd_all, ol_all = _visual_extras(job, cfg, tl, broll, base, base_info, log)
     if behind_all:  # no doodle on top of a big title
         dd_all = [d for d in dd_all if all(d["e"] <= b["s"] - 0.2 or d["s"] >= b["e"] + 0.2 for b in behind_all)]
+    sticker_all = []
+    if content_theme and cfg.get("stickers_enabled", True):
+        emphasize = [c["s"] for c in callouts]
+        for z in plan.get("zooms", []):
+            zs = tl.to_edit(z.get("s", 0), "next")
+            if zs is not None:
+                emphasize.append(zs)
+        blocked = [(b["t0"], b["t1"]) for b in broll]
+        blocked += [(b["s"], b["e"]) for b in behind_all]
+        blocked += [(d["s"], d["e"]) for d in dd_all + ol_all]
+        sticker_all = stickers.schedule(tl.duration, emphasize, cfg.get("sticker_density", "medium"),
+                                        content_theme, blocked)
+        if sticker_all:
+            log(f"Category stickers: {len(sticker_all)}")
     outputs = {}
 
     if want_yt:
@@ -369,7 +394,8 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
                                                 cta=cfg.get("cta_youtube", ""), duration=tl.duration,
                                                 cards=_cards(by, 0.0, tl.duration, geo, lm, W, H),
                                                 regions=layout_mod.caption_regions(by, lm, geo, 0.0, tl.duration),
-                                                popup_theme=cfg.get("popup_theme", "black_yellow")))
+                                                popup_theme=cfg.get("popup_theme", "black_yellow"),
+                                                content_theme=content_theme))
         outputs["youtube"] = str(render.render_final(
             job.dir, base, base_info, job.path("youtube.mp4"), vertical=False, t0=0, t1=tl.duration,
             broll=by, ass_file=ass.name, cfg=cfg, pieces=pieces, face_track=trk, layout="",
@@ -379,6 +405,7 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
             behind=_window(behind_all, 0.0, tl.duration),
             doodles=_window(dd_all, 0.0, tl.duration) + _callout_doodles(callouts, cfg) +
             _split_doodles(by, 0.0, tl.duration, geo, lm, W, H, cfg),
+            stickers=_window(sticker_all, 0.0, tl.duration),
             outlines=_window(ol_all, 0.0, tl.duration), src_info=info, busy=callouts))
 
     if want_reel:
@@ -424,7 +451,8 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
                                                 show_captions=caption_flags(plan, cfg)["reel"],
                                                 cta=cfg.get("cta_reel", ""), duration=t1 - t0,
                                                 cards=_cards(by, t0, t1, geo, lm, 1080, 1920),
-                                                popup_theme=cfg.get("popup_theme", "black_yellow")))
+                                                popup_theme=cfg.get("popup_theme", "black_yellow"),
+                                                content_theme=content_theme))
         layout = cfg.get("vertical_layout", "face")
         if layout == "face" and plan.get("face_ratio", 0) < 0.3 and not plan.get("screen"):
             layout = "blur"  # screen recordings / no face: letterbox on blurred background
@@ -439,6 +467,7 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
             behind=[b for b in _window(behind_all, t0, t1) if b["s"] >= hook_end - t0],
             doodles=[d for d in _window(dd_all, t0, t1) if d["s"] >= (2.9 if hook else 0.0)] + _callout_doodles(rc, cfg) +
             _split_doodles(by, t0, t1, geo, lm, 1080, 1920, cfg),
+            stickers=[d for d in _window(sticker_all, t0, t1) if d["s"] >= (2.9 if hook else 0.0)],
             outlines=_window(ol_all, t0, t1), src_info=info, busy=rc))
         plan["reel_range"] = [t0, t1]
 

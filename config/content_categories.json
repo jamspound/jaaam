@@ -1,0 +1,72 @@
+[
+  {
+    "id": "gaming",
+    "name_ar": "الألعاب",
+    "name_en": "Gaming",
+    "palette": {"primary": "#23164F", "accent": "#9B5CFF", "text": "#FFFFFF", "outline": "#42E8FF"},
+    "caption_highlight": "#FFE65C",
+    "top_banner_style": "neon",
+    "sticker_theme": "arcade",
+    "effect_style": "neon"
+  },
+  {
+    "id": "stock_market",
+    "name_ar": "سوق الأسهم",
+    "name_en": "Stock market",
+    "palette": {"primary": "#123B31", "accent": "#44D19A", "text": "#FFFFFF", "outline": "#F2BE55"},
+    "caption_highlight": "#79F0B7",
+    "top_banner_style": "ticker",
+    "sticker_theme": "market",
+    "effect_style": "flat_canva"
+  },
+  {
+    "id": "business_ideas",
+    "name_ar": "المشاريع وأفكار الأعمال",
+    "name_en": "Projects & business ideas",
+    "palette": {"primary": "#8D3F24", "accent": "#FFB84D", "text": "#FFFFFF", "outline": "#542D25"},
+    "caption_highlight": "#FFD166",
+    "top_banner_style": "ribbon",
+    "sticker_theme": "workshop",
+    "effect_style": "3d"
+  },
+  {
+    "id": "pc_hardware",
+    "name_ar": "الحاسب والعتاد",
+    "name_en": "PC & hardware",
+    "palette": {"primary": "#12304A", "accent": "#00D5FF", "text": "#FFFFFF", "outline": "#895CFF"},
+    "caption_highlight": "#59E7FF",
+    "top_banner_style": "tech",
+    "sticker_theme": "circuit",
+    "effect_style": "neon"
+  },
+  {
+    "id": "tips",
+    "name_ar": "النصائح",
+    "name_en": "Tips",
+    "palette": {"primary": "#35513D", "accent": "#B7E879", "text": "#FFFFFF", "outline": "#F2A65A"},
+    "caption_highlight": "#D5F59A",
+    "top_banner_style": "marker",
+    "sticker_theme": "guide",
+    "effect_style": "cartoon"
+  },
+  {
+    "id": "jokes_fun",
+    "name_ar": "النكات والترفيه",
+    "name_en": "Jokes & fun",
+    "palette": {"primary": "#8E2E5A", "accent": "#FF78A8", "text": "#FFFFFF", "outline": "#FFD166"},
+    "caption_highlight": "#FFE17A",
+    "top_banner_style": "bounce",
+    "sticker_theme": "party",
+    "effect_style": "cartoon"
+  },
+  {
+    "id": "services",
+    "name_ar": "الخدمات",
+    "name_en": "Services",
+    "palette": {"primary": "#174A68", "accent": "#52D6C8", "text": "#FFFFFF", "outline": "#F2C14E"},
+    "caption_highlight": "#82F0D8",
+    "top_banner_style": "clean",
+    "sticker_theme": "service",
+    "effect_style": "flat_canva"
+  }
+]

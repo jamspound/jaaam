@@ -1,3 +1,8 @@
+## Content category looks
+
+- Added seven offline content-category looks with Arabic/English labels, category colors, caption highlights and matching top-banner styling.
+- Added original local sticker packs for neon, 3D, cartoon and flat Canva styles, with density controls and caption/face/banner-aware placement.
+
 ## jamrig_JM v2.3.0: best clips from streams, unfinished sentences, multi-clip edits
 
 **✂️ Best clips from long videos and game streams**

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QGridL
                                QVBoxLayout, QWidget)
 
 from .. import actions
+from ..core import content_categories as categories_mod
 from ..core import presets as presets_mod
 from ..core import settings as settings_mod
 from ..core.job import Job
@@ -231,6 +232,15 @@ class CreateTab(QScrollArea):
             grid.addWidget(c, i // 3, i % 3)
             self.cards[p["id"]] = c
         col.addLayout(grid)
+        category_row = QHBoxLayout()
+        category_row.addWidget(label("Content category", "muted"))
+        self.content_category = combo([("None / Auto", "")] +
+                                      [(p["name_en"], p["id"]) for p in categories_mod.categories()],
+                                      s.get("content_category", ""))
+        self.content_category.setMinimumWidth(260)
+        category_row.addWidget(self.content_category)
+        category_row.addStretch()
+        col.addLayout(category_row)
 
         # ---- outputs
         col.addWidget(label("Make", "h2"))
@@ -445,6 +455,11 @@ class CreateTab(QScrollArea):
         fr, v = group("✨  Doodles")
         self.c_dood = chk("Animated doodles", "doodles")
         self.dens = combo([("A few", "low"), ("Some", "medium"), ("Lots", "high")], s.get("doodle_density", "medium"))
+        self.c_stickers = chk("Stickers", "stickers_enabled")
+        self._stickers_preference = bool(s.get("stickers_enabled", True))
+        self.c_stickers.setChecked(self._stickers_preference and bool(self.content_category.currentData()))
+        self.sticker_density = combo([("Low", "low"), ("Medium", "medium"), ("High", "high")],
+                                     s.get("sticker_density", "medium"))
         self.c_outline = chk("Glowing outline on key moments", "doodle_outline")
         self.c_cdood = chk("Underline / circle pop-up text", "callout_doodles")
         self.c_ai = chk("AI custom doodles (RTX GPUs)", "doodle_ai")
@@ -452,9 +467,14 @@ class CreateTab(QScrollArea):
         self.ai_ok = False
         v.addWidget(self.c_dood)
         row(v, "How many", self.dens)
+        v.addWidget(self.c_stickers)
+        row(v, "Sticker density", self.sticker_density)
         for w in (self.c_outline, self.c_cdood, self.c_ai):
             v.addWidget(w)
         self.c_dood.toggled.connect(self._dood_enable)
+        self.content_category.currentIndexChanged.connect(self._category_changed)
+        self.c_stickers.toggled.connect(self._stickers_changed)
+        self._category_changed()
         v.addStretch()
         grid.addWidget(fr, 1, 0)
 
@@ -505,6 +525,20 @@ class CreateTab(QScrollArea):
             w.setEnabled(on)
         self.c_ai.setEnabled(on and self.ai_ok)
 
+    def _category_changed(self, *_):
+        selected = bool(self.content_category.currentData())
+        if selected:
+            self.c_stickers.setChecked(self._stickers_preference)
+        else:
+            self.c_stickers.setChecked(False)
+        self.c_stickers.setEnabled(selected)
+        self.sticker_density.setEnabled(selected and self.c_stickers.isChecked())
+
+    def _stickers_changed(self, on: bool):
+        if self.content_category.currentData():
+            self._stickers_preference = bool(on)
+        self.sticker_density.setEnabled(bool(on) and bool(self.content_category.currentData()))
+
     def _check_ai(self):
         try:
             from ..pipeline.broll.generate import available
@@ -533,6 +567,8 @@ class CreateTab(QScrollArea):
             "music": self.c_music.isChecked(), "broll_mode": self.broll.currentData(),
             "broll_missing_action": self.missing.currentData(), "broll_layout": self.blayout.currentData(),
             "doodles": self.c_dood.isChecked(), "doodle_density": self.dens.currentData(),
+            "content_category": self.content_category.currentData() or "",
+            "stickers_enabled": self._stickers_preference, "sticker_density": self.sticker_density.currentData(),
             "doodle_outline": self.c_outline.isChecked(), "callout_doodles": self.c_cdood.isChecked(),
             "doodle_ai": self.c_ai.isChecked() and self.ai_ok, "rotation": self.rot.currentData(),
             "vox_graphics": self.c_vox.isChecked(), "vox_density": self.vdens.currentData(),

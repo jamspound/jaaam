@@ -1,7 +1,7 @@
 """Animated word-by-word captions + pop-up callouts as an ASS subtitle file (burned in by FFmpeg/libass)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PIL import ImageFont
@@ -49,6 +49,14 @@ POPUP_THEMES = {
     "red_yellow": "&H0000008B",
 }
 POPUP_BOX = "&H00A8F2FF"  # #FFF2A8 in ASS's BBGGRR order
+
+
+def _ass_color(value: str, alpha: int = 0) -> str:
+    raw = str(value or "").strip().lstrip("#")
+    if len(raw) != 6 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+        raw = "FFFFFF"
+    r, g, b = (int(raw[i:i + 2], 16) for i in (0, 2, 4))
+    return f"&H{max(0, min(255, int(alpha))):02X}{b:02X}{g:02X}{r:02X}"
 
 
 def _popup_text(text: str, limit: int, uppercase: bool = True, wrap_latin: bool = False) -> tuple[str, bool]:
@@ -174,15 +182,27 @@ def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_nam
               show_captions: bool = True,
               cta: str = "", duration: float = 0.0, cards: list[dict] | None = None,
               regions: list[tuple[float, float, int]] | None = None,
-              popup_theme: str = "black_yellow") -> str:
+              popup_theme: str = "black_yellow", content_theme: dict | None = None) -> str:
     """words/callouts already in OUTPUT time: words [{w,s,e}], callouts [{s,e,text}].
     regions: split-screen moments (start, end, centre x) - captions move under the panel there."""
     st = STYLES.get(style_name, STYLES["bold_pop"])
+    palette = (content_theme or {}).get("palette", {})
+    if content_theme:
+        st = replace(st, primary=_ass_color(palette.get("text", "#FFFFFF")),
+                     highlight=_ass_color(content_theme.get("caption_highlight", "#FFFFFF")),
+                     keyword=_ass_color(palette.get("accent", "#FFFFFF")),
+                     outline_col=_ass_color(palette.get("primary", "#000000")), word_highlight=True,
+                     pop=st.pop if style_name != "cinema" else False)
     portrait = H > W
     fam, bold = font_family(st.font_file)
     cfam, _ = font_family(CALLOUT_FONT)
     afam, _ = font_family("ArefRuqaa-Bold.ttf")
-    popup_color = POPUP_THEMES.get(popup_theme, POPUP_THEMES["black_yellow"])
+    popup_color = (_ass_color(palette.get("text", "#FFFFFF")) if content_theme else
+                   POPUP_THEMES.get(popup_theme, POPUP_THEMES["black_yellow"]))
+    popup_box_color = (_ass_color(palette.get("primary", "#A8F2FF"), 0x18) if content_theme else POPUP_BOX)
+    hook_text_color = _ass_color(palette.get("text", "#000000")) if content_theme else "&H00000000"
+    hook_outline_color = _ass_color(palette.get("accent", "#E5FF00")) if content_theme else "&H0000E5FF"
+    hook_back_color = _ass_color(palette.get("primary", "#000000"), 0x18) if content_theme else "&H00000000"
     size = int(W * (st.size_portrait if portrait else st.size_landscape))
     margin_v = int(H * (0.27 if portrait else 0.075))
     call_size = int(W * (0.095 if portrait else 0.058))
@@ -203,8 +223,8 @@ Style: Cap,{fam},{size},{st.primary},&H000000FF,{st.outline_col},{st.back},{-1 i
 Style: Callout,{cfam},{call_size},&H00FFFFFF,&H000000FF,&H00242DFF,&H00000000,0,0,0,0,100,100,1,0,3,{max(6, int(call_size * 0.18))},0,8,40,40,{call_margin},1
 Style: CTA,{cfam},{int(call_size * 0.95)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(8, int(call_size * 0.25))},0,2,40,40,{int(H * (0.42 if portrait else 0.30))},1
 Style: Card,{cfam},{int(W * (0.14 if portrait else 0.11))},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,2,0,1,{max(4, int(W * 0.006))},{max(4, int(W * 0.006))},5,{int(W * 0.08)},{int(W * 0.08)},0,1
-Style: Hook,{cfam},{int(call_size * 0.9)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(6, int(call_size * 0.2))},0,8,40,40,{call_margin},1
-    Style: PopupBox,Arial,1,{POPUP_BOX},&H00000000,{POPUP_BOX},&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: Hook,{cfam},{int(call_size * 0.9)},{hook_text_color},&H000000FF,{hook_outline_color},{hook_back_color},0,0,0,0,100,100,1,0,3,{max(6, int(call_size * 0.2))},0,8,40,40,{call_margin},1
+    Style: PopupBox,Arial,1,{popup_box_color},&H00000000,{popup_box_color},&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
     Style: CalloutAR,{afam},{call_size},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
     Style: CTAAR,{afam},{int(call_size * 0.95)},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,2,{int(W * 0.035)},{int(W * 0.035)},{int(H * (0.42 if portrait else 0.30))},1
     Style: CardAR,{afam},{int(W * (0.14 if portrait else 0.11))},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{int(W * 0.035)},{int(W * 0.035)},0,1
@@ -270,8 +290,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         anchor = _popup_anchor(hook_text, int(call_size * .9), 8, W // 2, call_margin) if hook_rtl else ""
         if hook_rtl:
             ev.append(f"Dialogue: 0,{ts(0)},{ts(2.6)},PopupBox,,0,0,0,,{_popup_box(hook_text, int(call_size * .9), 8, W // 2, call_margin)}")
+        banner_effect = ""
+        if content_theme:
+            banner_effect = {
+                "neon": r"\blur1.2\bord7",
+                "ticker": r"\fscx94\bord14",
+                "ribbon": r"\frz-1\bord12",
+                "tech": r"\bord8\shad2",
+                "marker": r"\bord12\blur.4",
+                "bounce": r"\fscx108\frz2\bord12",
+                "clean": r"\bord9\shad2",
+            }.get(str(content_theme.get("top_banner_style", "")), "")
         ev.append(f"Dialogue: 2,{ts(0)},{ts(2.6)},{'HookAR' if hook_rtl else 'Hook'},,0,0,0,,"
-                  f"{{{anchor}\\fscx40\\fscy40\\t(0,160,\\fscx105\\fscy105)\\t(160,260,\\fscx100\\fscy100)\\fad(0,200)}}"
+                  f"{{{anchor}{banner_effect}\\fscx40\\fscy40\\t(0,160,\\fscx105\\fscy105)\\t(160,260,\\fscx100\\fscy100)\\fad(0,200)}}"
                   f"{hook_text}")
     for c in cards or []:
         st_ms = int((c["e"] - c["s"]) * 1000)

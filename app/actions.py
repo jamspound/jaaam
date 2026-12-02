@@ -36,6 +36,7 @@ def full_auto(job: Job, cfg: dict, log, progress) -> str:
         from .pipeline import clips
         clips.find(job, cfg, log, progress)
         return "rendered"
+    runner.snapshot_content_category(job, cfg)
     runner.analyze(job, cfg, log, lambda p, m: progress(p * 0.55, m))
     if _stops(job, cfg):
         return job.plan["stage"]

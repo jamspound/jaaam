@@ -336,6 +336,7 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
                  broll: list[dict], ass_file: str | None, cfg: dict, pieces: list[dict], face_track: list[dict],
                  layout: str, on_progress: Progress, log: Callable[[str], None],
                  sfx_events: list[tuple[float, str, float]] | None = None, doodles: list[dict] | None = None,
+                 stickers: list[dict] | None = None,
                  outlines: list[dict] | None = None, src_info: dict | None = None,
                  busy: list[dict] | None = None, behind: list[dict] | None = None) -> Path:
     bw, bh = base_info["width"], base_info["height"]
@@ -684,6 +685,46 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
             log(f"Doodles: {placed} drawn for {out.name}")
             if sfx_events:
                 sfx_events.sort()
+    # ---- offline content-category stickers use the same face/caption-aware placement and RGBA overlay path
+    if stickers:
+        from .doodles import callout_box, place
+        from .stickers import FPS as STICKER_FPS, render_frames as render_sticker_frames
+        mapper = OutMapper(src_info or base_info, base_info, pieces, face_track, W, H, vertical, layout, t0, crop)
+        portrait = H > W
+        cap_size = W * (0.095 if portrait else 0.05)
+        cap_bottom = H * (0.73 if portrait else 0.925)
+        band = (cap_bottom - cap_size * 2.4, cap_bottom + cap_size * 0.3) if cfg.get("captions", True) else (H, H)
+        banner_bottom = H * (0.25 if portrait else 0.20)
+        banner_region = (0.0, 0.0, float(W), banner_bottom)
+        sticker_dir = job_dir / "stickers" / out.stem
+        placed = 0
+        for si, sticker in enumerate(stickers):
+            ss, se = sticker["s"], min(sticker["e"], dur - 0.05)
+            if se - ss < 0.45:
+                continue
+            face = mapper.face(ss, se)
+            avoid = [callout_box(c["text"], W, H) for c in (busy or []) if c["s"] < se and c["e"] > ss]
+            avoid.append(banner_region)
+            pl = place({"shape": "stars", "anchor": "free"}, W, H, face, avoid, band)
+            if not pl or pl["w"] < 24 or pl["h"] < 24:
+                continue
+            rel = f"stickers/{out.stem}/s{si:03d}"
+            try:
+                n = render_sticker_frames(sticker, pl["w"], pl["h"], se - ss, job_dir / rel)
+            except Exception as e:  # noqa: BLE001
+                log(f"Category sticker skipped: {e}")
+                continue
+            if not n:
+                continue
+            inputs += ["-framerate", str(STICKER_FPS), "-i", f"{rel}/f_%04d.png"]
+            g.append(f"[{idx}:v]format=rgba,setpts=PTS-STARTPTS+{ss:.3f}/TB[st{si}]")
+            g.append(f"{cur}[st{si}]overlay=x={pl['x']}:y={pl['y']}:eof_action=pass:"
+                     f"enable='between(t,{ss:.3f},{se:.3f})'[so{si}]")
+            cur = f"[so{si}]"
+            idx += 1
+            placed += 1
+        if placed:
+            log(f"Category stickers: {placed} shown in {out.name}")
     # ---- tutorials: a small "fast-forward" badge while a silent on-screen action plays faster
     acc_t = 0.0
     for pi, pc in enumerate(pieces):

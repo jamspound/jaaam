@@ -41,6 +41,7 @@ function sel(value, choices, onchange, attrs) {
   const s = h("select", attrs || {}, choices.map(([v, l]) => h("option", { value: v }, l)));
   s.value = value ?? choices[0][0]; s.addEventListener("change", () => onchange(s.value)); return s;
 }
+const ui = (en, ar) => S.locale === "ar" ? ar : en;
 
 // ------------------------------------------------------------------ API
 class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -61,7 +62,7 @@ async function api(method, url, body, raw, fast) {
 
 // ------------------------------------------------------------------ state
 const S = { authed: null, status: null, jobs: [], job: null, tab: "watch", tasks: {}, opts: null, pick: null,
-  presets: null, adv: false,
+  presets: null, categories: null, locale: "en", adv: false,
   src: "phone", browse: null, upload: null, playerKind: "youtube", es: null, logOpen: false,
   net: { via: "", fast: null, same: false, lan: [], code: "" } };
 
@@ -289,6 +290,8 @@ const OPT_UI = [
     ["doodle_outline", "Glowing outline around you", null, "On key moments"],
     ["callout_doodles", "Underline / circle pop-up text"],
     ["doodle_ai", "AI custom doodles", null, "FLUX draws anything (RTX GPU only)"]]],
+  ["Stickers ✨", [["stickers_enabled", "Stickers", null, "On by default when a category is selected"],
+    ["sticker_density", "Sticker density", [["low", "Low"], ["medium", "Medium"], ["high", "High"]]]]],
   ["Explainer 📰", [["vox_graphics", "Vox-style explainer graphics", null, "Title cards, highlighted quotes, counting numbers, maps, timelines"],
     ["vox_density", "How many", [["low", "A few"], ["medium", "Some"], ["high", "Lots"]]]]],
   ["B-roll", [["broll_mode", "B-roll", [["both", "Library + online"], ["offline", "Offline only"], ["online", "Online only"], ["off", "None"]]],
@@ -301,17 +304,26 @@ const OPT_UI = [
 ];
 function optionsCard() {
   const o = S.opts;
-  return OPT_UI.map(([title, rows]) => h("div", { class: "card" }, h("h3", {}, title), rows.map(([k, label, choices, hint]) => {
+  return OPT_UI.map(([title, rows]) => h("div", { class: "card" },
+    h("h3", {}, title === "Stickers ✨" ? ui(title, "الملصقات ✨") : title), rows.map(([k, label, choices, hint]) => {
     const aiOff = k === "doodle_ai" && !(S.status && S.status.ai_images);
     const ddOff = (k.startsWith("doodle_") || k === "callout_doodles") && !o.doodles;
     const voxOff = k === "vox_density" && !o.vox_graphics;
-    const disabled = aiOff || (ddOff && k !== "doodles") || voxOff;
-    const sub = aiOff ? ((S.status && S.status.ai_reason) || "Needs an RTX GPU") : hint;
+    const stickerOff = (k === "stickers_enabled" || k === "sticker_density") && !o.content_category;
+    const stickerDensityOff = k === "sticker_density" && !o.stickers_enabled;
+    const disabled = aiOff || (ddOff && k !== "doodles") || voxOff || stickerOff || stickerDensityOff;
+    const sub = aiOff ? ((S.status && S.status.ai_reason) || "Needs an RTX GPU") :
+      k === "stickers_enabled" && S.locale === "ar" ? "تعمل عند اختيار فئة، دون اتصال بالإنترنت" : hint;
     let ctl;
     if (k === "_captions") ctl = sel(o.captions ? o.caption_style : "off", choices, v => { o.captions = v !== "off"; if (v !== "off") o.caption_style = v; markPreset(); });
-    else if (choices) ctl = sel(String(o[k]), choices, v => { o[k] = v; markPreset(); }, { disabled });
-    else ctl = sw(o[k] && !aiOff, v => { o[k] = v; markPreset(); if (k === "doodles" || k === "vox_graphics") rerenderNew(); }, disabled);
-    return h("div", { class: "opt" + (disabled ? " disabled" : "") }, h("div", { class: "lbl" }, label, sub ? h("small", {}, sub) : null), ctl);
+    else if (choices) {
+      const shown = k === "sticker_density" ? choices.map(([v, l]) => [v, ui(l, l === "Low" ? "منخفضة" : l === "Medium" ? "متوسطة" : "مرتفعة")]) : choices;
+      ctl = sel(String(o[k]), shown, v => { o[k] = v; markPreset(); }, { disabled });
+    } else ctl = sw(k === "stickers_enabled" ? !!o[k] && !!o.content_category : o[k] && !aiOff,
+      v => { o[k] = v; markPreset(); if (k === "doodles" || k === "vox_graphics" || k === "stickers_enabled") rerenderNew(); }, disabled);
+    const shownLabel = k === "stickers_enabled" ? ui(label, "الملصقات") :
+      k === "sticker_density" ? ui(label, "كثافة الملصقات") : label;
+    return h("div", { class: "opt" + (disabled ? " disabled" : "") }, h("div", { class: "lbl" }, shownLabel, sub ? h("small", {}, sub) : null), ctl);
   })));
 }
 // ---------- style presets (same list as the laptop app)
@@ -364,8 +376,15 @@ function clipOptions() {
 let newScroll = 0;
 function rerenderNew() { newScroll = window.scrollY; viewNew().then(v => { $("#app").replaceChildren(v); window.scrollTo(0, newScroll); }); }
 async function viewNew() {
-  if (!S.opts) { try { S.opts = await api("GET", "/api/options"); } catch (e) { toast(e.message, true); return h("div"); } }
+  if (!S.opts) {
+    try {
+      S.opts = await api("GET", "/api/options");
+      S.locale = String(S.opts.ui_language || "en").startsWith("ar") ? "ar" : "en";
+      delete S.opts.ui_language;
+    } catch (e) { toast(e.message, true); return h("div"); }
+  }
   if (!S.presets) { try { S.presets = (await api("GET", "/api/presets")).presets; } catch (e) { S.presets = []; } }
+  if (!S.categories) { try { S.categories = (await api("GET", "/api/content-categories")).categories; } catch (e) { S.categories = []; } }
   const seg = h("div", { class: "seg" },
     h("button", { class: S.src === "phone" ? "on" : "", onclick: () => { S.src = "phone"; rerenderNew(); } }, "📱 From this phone"),
     h("button", { class: S.src === "laptop" ? "on" : "", onclick: () => { S.src = "laptop"; S.pick = null; rerenderNew(); } }, "💻 On the laptop"));
@@ -398,6 +417,12 @@ async function viewNew() {
     h("div", { class: "step" }, h("span", { class: "num" }, "2"), "Pick a style",
       h("span", { class: "chip", id: "presetstate", style: cur === "custom" ? "" : "display:none" }, "Custom")),
     presetGrid(),
+    h("div", { class: "card" }, h("div", { class: "opt" },
+      h("div", { class: "lbl" }, ui("Content category", "فئة المحتوى")),
+      sel(String(S.opts.content_category || ""), [["", ui("None / Auto", "بدون / تلقائي")],
+        ...(S.categories || []).map(c => [c.id, S.locale === "ar" ? c.name_ar : c.name_en])], v => {
+          S.opts.content_category = v; markPreset(); rerenderNew();
+        }, { dir: S.locale === "ar" ? "rtl" : "ltr" }))),
     h("div", { class: "step" }, h("span", { class: "num" }, "3"), "What to make"),
     h("div", { class: "seg", style: "margin-bottom:10px" },
       h("button", { class: S.opts.make !== "clips" ? "on" : "", onclick: () => { S.opts.make = "edit"; rerenderNew(); } }, "✨ Edited video"),
