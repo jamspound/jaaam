@@ -9,16 +9,29 @@
   "llm_model": "qwen3.5:9b",
   "llm_ctx": 16384,
   "ollama_url": "http://127.0.0.1:11434",
-
   "remove_fillers": true,
   "detect_unrecognized_fillers": true,
-  "filler_words": ["um", "umm", "uhm", "uh", "uhh", "erm", "er", "ah", "ahh", "hmm", "hm", "mm", "mhm", "eh"],
+  "filler_words": [
+    "um",
+    "umm",
+    "uhm",
+    "uh",
+    "uhh",
+    "erm",
+    "er",
+    "ah",
+    "ahh",
+    "hmm",
+    "hm",
+    "mm",
+    "mhm",
+    "eh"
+  ],
   "remove_silences": true,
   "max_pause": 0.45,
   "keep_pause": 0.18,
   "remove_retakes": true,
   "remove_false_starts": true,
-
   "captions": true,
   "caption_style": "cinema",
   "caption_keywords": true,
@@ -50,9 +63,8 @@
   "cta_reel": "Follow for more",
   "cta_youtube": "",
   "caption_script": "auto",
-  "word_pad_before": 0.10,
+  "word_pad_before": 0.1,
   "word_pad_after": 0.16,
-
   "broll_mode": "both",
   "broll_library": "",
   "broll_density": "medium",
@@ -64,13 +76,11 @@
   "broll_library_threshold": 0.05,
   "pexels_key": "",
   "pixabay_key": "",
-
   "music": false,
   "music_folder": "",
   "music_volume_db": -20,
   "denoise": true,
   "loudness_lufs": -14,
-
   "rotation": "auto",
   "youtube_format": "landscape",
   "output_youtube": true,
@@ -78,11 +88,9 @@
   "reel_mode": "auto",
   "reel_max_seconds": 90,
   "vertical_layout": "face",
-
   "thumbnail_background": "ai",
   "thumbnail_count": 3,
   "thumbnail_vlm_pick": true,
-
   "review_before_render": false,
   "clips_count": 6,
   "clips_min_seconds": 15,
@@ -92,16 +100,13 @@
   "clips_captions": true,
   "output_dir": "",
   "encoder": "auto",
-
   "youtube_privacy": "private",
   "youtube_category_id": "22",
   "youtube_client_secret": "",
-
   "instagram_user_id": "",
   "instagram_access_token": "",
   "instagram_api_version": "v23.0",
   "instagram_share_to_feed": true,
-
   "remote_enabled": false,
   "remote_port": 8765,
   "remote_bind": "all",
@@ -115,5 +120,9 @@
   "ntfy_server": "https://ntfy.sh",
   "keep_awake": true,
   "start_with_windows": false,
-  "close_to_tray": true
+  "close_to_tray": true,
+  "punch_in": false,
+  "flash_cuts": false,
+  "film_glow": false,
+  "rgb_glitch": false
 }

@@ -130,6 +130,16 @@ def crop_expr(p: dict, sw: int, sh: int) -> str:
     y = min(max(0, p["cy"] * sh - ch / 2), sh - ch)
     return f"crop={cw}:{ch}:{int(x)}:{int(y)},"
 
+def punch_crop_expr(p: dict, sw: int, sh: int) -> str:
+    """Ease into an emphasis crop over 0.25s, then hold it; no added duration."""
+    z = float(p.get("z", 1.0))
+    if z <= 1.001:
+        return ""
+    k = f"(1+({z:.4f}-1)*min(t/0.25\,1))"
+    x = f"({p.get('cx', 0.5):.4f}*iw-ow/2)"
+    y = f"({p.get('cy', 0.4):.4f}*ih-oh/2)"
+    return f"crop=w='trunc(iw/{k}/2)*2':h='trunc(ih/{k}/2)*2':x='{x}':y='{y}',"
+
 
 def render_base(src: Path, info: dict, pieces: list[dict], job_dir: Path, cfg: dict, on_progress: Progress,
                 log: Callable[[str], None]) -> Path:
@@ -154,8 +164,9 @@ def render_base(src: Path, info: dict, pieces: list[dict], job_dir: Path, cfg: d
             amt = min(0.07, 0.018 * dur)  # ~2% per second, max 7%
             push = (f",scale=w='trunc({W}*(1+{amt:.4f}*t/{dur:.4f})/2)*2':h=-2:eval=frame:flags=bicubic,"
                     f"crop={W}:{H}")
+        crop = punch_crop_expr(p, info["width"], info["height"]) if cfg.get("punch_in", False) and p.get("emph") else crop_expr(p, info["width"], info["height"])
         vf = f"{ffmpeg.hdr_to_sdr(info)}{ffmpeg.rot_prefix(info.get('rotate', 0))}" \
-             f"{crop_expr(p, info['width'], info['height'])}" \
+             f"{crop}" \
              f"scale={W}:{H}:force_original_aspect_ratio=increase," \
              f"crop={W}:{H}{push},setsar=1" + (f",setpts=(PTS-STARTPTS)/{sp:.4f}" if sp > 1.01 else "") + \
              f",fps={fps:.6f}"
@@ -418,6 +429,36 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
     else:
         g.append(f"{src_v}scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[v0]")
     cur = "[v0]"
+    # Optional edit accents. They operate on the already-sized main picture, so they
+    # never change output dimensions, fps, or A/V timing. Cut times are in edit time.
+    cut_times = []
+    _edit_t = 0.0
+    for _pi, _piece in enumerate(pieces[:-1]):
+        _edit_t += edur(_piece)
+        if t0 < _edit_t < t1:
+            cut_times.append(_edit_t - t0)
+    if cfg.get("flash_cuts", False) and cut_times:
+        try:
+            en = "+".join(f"between(t,{x:.4f},{min(dur, x + 0.12):.4f})" for x in cut_times)
+            g.append(f"{cur}drawbox=x=0:y=0:w=iw:h=ih:color=white@0.32:t=fill:enable='{en}'[flash]")
+            cur = "[flash]"
+        except Exception as e:  # defensive: an optional accent must not stop a render
+            log(f"White flash skipped: {e}")
+    if cfg.get("rgb_glitch", False) and cut_times:
+        try:
+            chosen = cut_times[::2]
+            en = "+".join(f"between(t,{x:.4f},{min(dur, x + 0.10):.4f})" for x in chosen)
+            g.append(f"{cur}rgbashift=rh=5:gh=-3:bh=4:enable='{en}'[rgb]")
+            cur = "[rgb]"
+        except Exception as e:  # defensive: an optional accent must not stop a render
+            log(f"RGB glitch skipped: {e}")
+    if cfg.get("film_glow", False):
+        try:
+            g.append(f"{cur}split=2[glowbase][glowblur];[glowblur]gblur=sigma=7[glowsoft];"
+                     f"[glowbase][glowsoft]blend=all_mode=screen:all_opacity=0.10,vignette=PI/5[glow]")
+            cur = "[glow]"
+        except Exception as e:  # defensive: an optional accent must not stop a render
+            log(f"Film glow skipped: {e}")
     if cfg.get("color_grade", True):  # gentle "creator look": contrast, colour, crispness
         g.append(f"{cur}eq=contrast=1.06:saturation=1.16:gamma=0.98,unsharp=5:5:0.45:5:5:0.0[vg]")
         cur = "[vg]"

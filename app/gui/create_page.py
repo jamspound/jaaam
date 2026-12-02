@@ -417,11 +417,16 @@ class CreateTab(QScrollArea):
         row(v, "Zooms", self.zoom)
         self.c_push = chk("Smooth camera push-ins", "smooth_zoom")
         self.c_grade = chk("Colour grade", "color_grade")
+        self.c_punch = chk("Punch-in emphasis", "punch_in")
+        self.c_flash = chk("White flash at cuts", "flash_cuts")
+        self.c_glow = chk("Film glow", "film_glow")
+        self.c_rgb = chk("Short RGB glitch", "rgb_glitch")
         self.c_call = chk("Pop-up text", "callouts")
         self.c_bar = chk("Progress bar", "progress_bar")
         self.c_sfx = chk("Sound effects", "sfx")
         self.c_music = chk("Background music", "music")
-        for w in (self.c_push, self.c_grade, self.c_call, self.c_bar, self.c_sfx, self.c_music):
+        for w in (self.c_push, self.c_grade, self.c_punch, self.c_flash, self.c_glow, self.c_rgb,
+                  self.c_call, self.c_bar, self.c_sfx, self.c_music):
             v.addWidget(w)
         self.c_behind = chk("Big titles behind you", "text_behind")
         self.c_behind.setToolTip("Some pop-up texts become big titles that appear BEHIND you (your head stays in "
@@ -521,7 +526,9 @@ class CreateTab(QScrollArea):
             "remove_false_starts": self.c_fs.isChecked(), "broll_license": self.blic.currentData(),
             "caption_style": cap if cap != "off" else self.win.cfg.get("caption_style", "cinema"),
             "caption_script": self.script.currentData(), "zoom_style": self.zoom.currentData(),
-            "smooth_zoom": self.c_push.isChecked(), "callouts": self.c_call.isChecked(),
+            "smooth_zoom": self.c_push.isChecked(), "punch_in": self.c_punch.isChecked(),
+            "flash_cuts": self.c_flash.isChecked(), "film_glow": self.c_glow.isChecked(),
+            "rgb_glitch": self.c_rgb.isChecked(), "callouts": self.c_call.isChecked(),
             "progress_bar": self.c_bar.isChecked(), "sfx": self.c_sfx.isChecked(), "color_grade": self.c_grade.isChecked(),
             "music": self.c_music.isChecked(), "broll_mode": self.broll.currentData(),
             "broll_missing_action": self.missing.currentData(), "broll_layout": self.blayout.currentData(),
@@ -545,8 +552,10 @@ class CreateTab(QScrollArea):
         self._applying = True
         cb = {"remove_fillers": self.c_fill, "remove_silences": self.c_sil, "remove_retakes": self.c_ret,
               "remove_false_starts": self.c_fs,
-              "smooth_zoom": self.c_push, "callouts": self.c_call, "progress_bar": self.c_bar, "sfx": self.c_sfx,
-              "color_grade": self.c_grade, "music": self.c_music, "doodles": self.c_dood,
+              "smooth_zoom": self.c_push, "punch_in": self.c_punch, "flash_cuts": self.c_flash,
+              "film_glow": self.c_glow, "rgb_glitch": self.c_rgb, "callouts": self.c_call,
+              "progress_bar": self.c_bar, "sfx": self.c_sfx, "color_grade": self.c_grade, "music": self.c_music,
+              "doodles": self.c_dood,
               "doodle_outline": self.c_outline, "callout_doodles": self.c_cdood, "vox_graphics": self.c_vox,
               "text_behind": self.c_behind}
         for k, w in cb.items():
