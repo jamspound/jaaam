@@ -339,6 +339,9 @@ class ReviewTab(QWidget):
         self.keywords = QLineEdit()
         self.keywords.editingFinished.connect(self._save_keywords)
         kf.addRow("Highlighted caption keywords", self.keywords)
+        self.top_banner_text = QLineEdit()
+        self.top_banner_text.editingFinished.connect(self._save_top_banner_text)
+        kf.addRow("Top banner text (نص الشريط العلوي)", self.top_banner_text)
         tl.addLayout(kf)
         self.tabs.addTab(tw, "Text")
 
@@ -457,6 +460,10 @@ class ReviewTab(QWidget):
         self.job = Job(job.dir)
         p = self.job.plan
         self.title.setText(Path(p.get("source", "")).name)
+        if "top_banner_text" not in p:
+            p["top_banner_text"] = settings_mod.load().get("top_banner_text", "")
+            self.job.save()
+        self.top_banner_text.setText(str(p.get("top_banner_text", "")))
         self._set_enabled(True)
         outs = p.get("outputs", {})
         self.player.set_sources({"YouTube edit": outs.get("youtube", ""), "Reel": outs.get("reel", ""),
@@ -733,6 +740,9 @@ class ReviewTab(QWidget):
 
     def _save_keywords(self):
         self.job.plan["keywords"] = [k.strip().lower() for k in self.keywords.text().split(",") if k.strip()]
+        self.job.save()
+    def _save_top_banner_text(self):
+        self.job.plan["top_banner_text"] = self.top_banner_text.text()
         self.job.save()
 
     def add_callout(self):

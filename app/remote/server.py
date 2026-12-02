@@ -356,6 +356,7 @@ def job_detail(job: Job) -> dict:
         "outlines": p.get("outlines", []),
         "callouts": [{"i": i, "s": c["s"], "text": c["text"], "enabled": c.get("enabled", True)}
                      for i, c in enumerate(p.get("callouts", []))],
+        "top_banner_text": p.get("top_banner_text", settings.load().get("top_banner_text", "")),
         "cuts": {"count": len(cuts), "seconds": round(sum((c["e"] - c["s"]) * (1 - 1 / c["speed"] if c.get("kind") == "speed"
                                                                             else 1) for c in cuts), 1)},
         "thumbnails": [{"i": i, "url": _media_url(job, o.get("path"), "thumb", i)}
@@ -1002,6 +1003,15 @@ def create_app(server: RemoteServer) -> FastAPI:
             cs[i]["enabled"] = bool(b["enabled"])
         if "text" in b:
             cs[i]["text"] = str(b["text"]).strip()[:40]
+        job.save()
+        return job_detail(job)
+
+    @app.patch("/api/jobs/{name}/top-banner", dependencies=[Depends(authed)])
+    async def top_banner_patch(name: str, req: Request):
+        job = _safe_job(name)
+        b = await _json(req)
+        if "text" in b:
+            job.plan["top_banner_text"] = str(b["text"])
         job.save()
         return job_detail(job)
 

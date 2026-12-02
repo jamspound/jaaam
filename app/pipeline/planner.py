@@ -59,6 +59,12 @@ SHORT_SCHEMA = {
     "properties": {"start_id": {"type": "integer"}, "end_id": {"type": "integer"}, "hook": {"type": "string"}},
     "required": ["start_id", "end_id", "hook"],
 }
+SHORT_BOTH_SCHEMA = {
+    "type": "object",
+    "properties": {"start_id": {"type": "integer"}, "end_id": {"type": "integer"},
+                   "hook": {"type": "string"}, "hook_en": {"type": "string"}},
+    "required": ["start_id", "end_id", "hook", "hook_en"],
+}
 
 VISUAL_SCHEMA = {
     "type": "object",
@@ -174,16 +180,32 @@ class Planner:
         return sorted(ids)
 
     # -------------------------------------------------------------- short
-    def pick_short(self, segments: list[dict], exclude: set[int], max_seconds: float) -> dict:
+    def pick_short(self, segments: list[dict], exclude: set[int], max_seconds: float,
+                   hook_language: str = "en") -> dict:
         segs = [s for s in segments if s["id"] not in exclude]
-        r = self._ask(
-            f"Pick the single most engaging, self-contained continuous passage for an Instagram Reel of at most "
-            f"{int(max_seconds)} seconds. It must start with a strong hook and make sense without context. "
-            f"Return first and last segment id (inclusive) and a 3-6 word on-screen hook.\n\n"
-            + "\n".join(transcript_lines(segs)), SHORT_SCHEMA)
+        if hook_language == "en":
+            prompt = (f"Pick the single most engaging, self-contained continuous passage for an Instagram Reel of at most "
+                      f"{int(max_seconds)} seconds. It must start with a strong hook and make sense without context. "
+                      f"Return first and last segment id (inclusive) and a 3-6 word on-screen hook.\n\n")
+            schema = SHORT_SCHEMA
+        elif hook_language == "both":
+            prompt = (f"Pick the single most engaging, self-contained continuous passage for an Instagram Reel of at most "
+                      f"{int(max_seconds)} seconds. It must start with a strong hook and make sense without context. "
+                      f"Return first and last segment id (inclusive), a 3-6 word on-screen hook in Arabic in 'hook', "
+                      f"and its concise English translation in 'hook_en'.\n\n")
+            schema = SHORT_BOTH_SCHEMA
+        else:
+            prompt = (f"Pick the single most engaging, self-contained continuous passage for an Instagram Reel of at most "
+                      f"{int(max_seconds)} seconds. It must start with a strong hook and make sense without context. "
+                      f"Return first and last segment id (inclusive) and a 3-6 word on-screen hook in Arabic.\n\n")
+            schema = SHORT_SCHEMA
+        r = self._ask(prompt + "\n".join(transcript_lines(segs)), schema)
         ids = [s["id"] for s in segs]
         if r and r.get("start_id") in ids and r.get("end_id") in ids and r["end_id"] >= r["start_id"]:
-            return {"start_id": r["start_id"], "end_id": r["end_id"], "hook": r.get("hook", "")[:60]}
+            result = {"start_id": r["start_id"], "end_id": r["end_id"], "hook": r.get("hook", "")[:60]}
+            if hook_language == "both":
+                result["hook_en"] = r.get("hook_en", "")[:60]
+            return result
         # fallback: from the start, as many segments as fit
         start, total, end = segs[0]["id"], 0.0, segs[0]["id"]
         for s in segs:

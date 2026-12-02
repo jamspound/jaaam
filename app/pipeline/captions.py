@@ -51,11 +51,18 @@ POPUP_THEMES = {
 POPUP_BOX = "&H00A8F2FF"  # #FFF2A8 in ASS's BBGGRR order
 
 
-def _popup_text(text: str, limit: int) -> tuple[str, bool]:
+def _popup_text(text: str, limit: int, uppercase: bool = True, wrap_latin: bool = False) -> tuple[str, bool]:
     raw = str(text or "")
     rtl = has_arabic(raw)
     if not rtl:
-        return esc(raw.upper())[:limit], False
+        raw = raw.upper() if uppercase else raw
+        if wrap_latin and len(raw) > 32:
+            words = raw.split()
+            if len(words) > 1:
+                split = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) -
+                                                                    len(" ".join(words[i:]))))
+                return r"\N".join(esc(" ".join(line)) for line in (words[:split], words[split:])), False
+        return esc(raw)[:limit], False
     words = truncate_text(raw, limit).split()
     try:
         font = ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), 64)
@@ -94,6 +101,20 @@ def _popup_metrics(text: str, font_size: int) -> tuple[int, int]:
         width, height = max(font_size, len(text) * font_size * .55), font_size * max(1, len(raw_lines))
     pad = max(14, int(font_size * 0.24))
     return int(width + pad * 2), int(height + pad * 2)
+
+
+def _wrap_popup_line(text: str, font_size: int, max_width: int) -> str:
+    if _popup_metrics(text, font_size)[0] <= max_width:
+        return text
+    words = text.split()
+    if len(words) < 2:
+        return text
+    splits = range(1, len(words))
+    split = min(splits, key=lambda i: max(
+        _popup_metrics(" ".join(words[:i]), font_size)[0],
+        _popup_metrics(" ".join(words[i:]), font_size)[0],
+    ))
+    return r"\N".join((" ".join(words[:split]), " ".join(words[split:])))
 
 
 def _popup_anchor(text: str, font_size: int, align: int, x: int, y: int) -> str:
@@ -149,7 +170,8 @@ def chunk_words(words: list[dict], max_words: int, max_chars: int) -> list[list[
 
 
 def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_name: str = "cinema",
-              keywords: list[str] | None = None, hook: str = "", show_captions: bool = True,
+              keywords: list[str] | None = None, hook: str | tuple[str, str] = "", hook_custom: bool = False,
+              show_captions: bool = True,
               cta: str = "", duration: float = 0.0, cards: list[dict] | None = None,
               regions: list[tuple[float, float, int]] | None = None,
               popup_theme: str = "black_yellow") -> str:
@@ -234,8 +256,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             ev.append(f"Dialogue: 0,{ts(c['s'])},{ts(c['e'])},PopupBox,,0,0,0,,{_popup_box(txt, call_size, 8, W // 2, call_margin)}")
         ev.append(f"Dialogue: 1,{ts(c['s'])},{ts(c['e'])},{'CalloutAR' if rtl else 'Callout'},,0,0,0,,"
                   f"{{{anchor}\\fscx30\\fscy30\\frz-3\\t(0,140,\\fscx112\\fscy112)\\t(140,230,\\fscx100\\fscy100)\\fad(0,180)}}{txt}")
-    if hook:
-        hook_text, hook_rtl = _popup_text(hook, 48)
+    if hook and (not isinstance(hook, tuple) or any(hook)):
+        if isinstance(hook, tuple):
+            hook_ar, _ = _popup_text(hook[0], 48)
+            hook_en, _ = _popup_text(hook[1], 48)
+            hook_en = _wrap_popup_line(hook_en, int(call_size * .9), W - int(W * .08)) if hook_en else ""
+            hook_text = r"\N".join(part for part in (hook_ar, hook_en) if part)
+            hook_rtl = bool(hook_text)
+        elif hook_custom:
+            hook_text, hook_rtl = _popup_text(hook, max(48, len(hook)), uppercase=False, wrap_latin=True)
+        else:
+            hook_text, hook_rtl = _popup_text(hook, 48)
         anchor = _popup_anchor(hook_text, int(call_size * .9), 8, W // 2, call_margin) if hook_rtl else ""
         if hook_rtl:
             ev.append(f"Dialogue: 0,{ts(0)},{ts(2.6)},PopupBox,,0,0,0,,{_popup_box(hook_text, int(call_size * .9), 8, W // 2, call_margin)}")

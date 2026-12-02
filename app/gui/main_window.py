@@ -209,6 +209,10 @@ class SettingsTab(QScrollArea):
         f = QFormLayout(g)
         f.addRow("Reel end-card text", line("cta_reel", "e.g. Follow for more (empty = off)"))
         f.addRow("YouTube end-card text", line("cta_youtube", "e.g. Subscribe for more (empty = off)"))
+        f.addRow("", chk("top_banner_enabled", "Show top banner (إظهار الشريط العلوي)"))
+        f.addRow("Top banner text (نص الشريط العلوي)", line("top_banner_text"))
+        f.addRow("Top banner language (لغة الشريط العلوي)", cmb("top_banner_language", [
+            ("Arabic", "ar"), ("English", "en"), ("Both", "both")]))
         f.addRow("Sound effects volume (dB)", num("sfx_volume_db", -30, 6, 1, 0))
         sp = QSpinBox()
         sp.setRange(15, 900)

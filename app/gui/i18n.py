@@ -470,6 +470,10 @@ AR = {
     "client_secret.json": "client_secret.json",
     "Private": "خاص",
     "DomainAuthenticated": "مصادق عليه عبر النطاق",
+    "Show top banner (إظهار الشريط العلوي)": "إظهار الشريط العلوي",
+    "Top banner text (نص الشريط العلوي)": "نص الشريط العلوي",
+    "Top banner language (لغة الشريط العلوي)": "لغة الشريط العلوي",
+    "Both": "كلاهما",
 }
 
 _EN = {arabic: english for english, arabic in AR.items()}

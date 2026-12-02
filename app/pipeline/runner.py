@@ -166,7 +166,8 @@ def analyze(job: Job, cfg: dict, log: Log, progress: Prog) -> None:
         visuals = planner.plan_visuals(segs, excluded, info["duration"])
         if cfg.get("output_reel", True) and cfg.get("reel_mode", "auto") in ("highlight", "auto"):
             p(0.7, "Picking the best Reel moment")
-            plan["short"] = planner.pick_short(segs, excluded, float(cfg.get("reel_max_seconds", 90)))
+            plan["short"] = planner.pick_short(segs, excluded, float(cfg.get("reel_max_seconds", 90)),
+                                               cfg.get("top_banner_language", "ar"))
         p(0.8, "Writing title, description, tags")
         meta = planner.metadata(segs, excluded)
     plan["keywords"] = visuals.get("keywords", [])
@@ -393,7 +394,21 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
             a = tl.to_edit(by_id[sh["start_id"]]["s"], "next")
             b = tl.to_edit(by_id[sh.get("end_id", sh["start_id"])]["e"], "prev")
             if a is not None and b is not None and b - a > 5:
-                t0, t1, hook = max(0.0, a - 0.05), min(tl.duration, b + 0.3), sh.get("hook", "")
+                t0, t1 = max(0.0, a - 0.05), min(tl.duration, b + 0.3)
+                banner_text = plan.get("top_banner_text", cfg.get("top_banner_text", ""))
+                hook_custom = bool(str(banner_text).strip())
+                if not cfg.get("top_banner_enabled", True):
+                    hook = ""
+                elif hook_custom:
+                    hook = banner_text
+                elif cfg.get("top_banner_language", "ar") == "en":
+                    hook = sh.get("hook", "")
+                elif cfg.get("top_banner_language", "ar") == "both":
+                    hook = (sh.get("hook", ""), sh.get("hook_en", ""))
+                else:
+                    hook = sh.get("hook", "")
+                if isinstance(hook, tuple) and not any(hook):
+                    hook = ""
         max_len = float(cfg.get("reel_max_seconds", 90)) if mode == "highlight" else 900.0
         t1 = min(t1, t0 + max_len)
         rw = [{"w": w["w"], "s": w["s"] - t0, "e": w["e"] - t0} for w in words if t0 <= w["s"] < t1]
@@ -404,6 +419,8 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
         by = _styled(broll, lm, cfg)
         ass = captions.write(job.path("captions_reel.ass"),
                              captions.build_ass(rw, rc, 1080, 1920, cfg.get("caption_style", "cinema"), kw, hook=hook,
+                                                hook_custom=bool(str(plan.get("top_banner_text", cfg.get(
+                                                    "top_banner_text", ""))).strip()),
                                                 show_captions=caption_flags(plan, cfg)["reel"],
                                                 cta=cfg.get("cta_reel", ""), duration=t1 - t0,
                                                 cards=_cards(by, t0, t1, geo, lm, 1080, 1920),

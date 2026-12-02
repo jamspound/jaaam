@@ -900,8 +900,11 @@ function tabDoodles(j) {
 
 // ---------- text
 function tabText(j) {
+  const banner = h("input", { type: "text", value: j.top_banner_text || "" });
+  banner.addEventListener("change", () => act("PATCH", "/top-banner", { text: banner.value }, "Saved"));
   return h("div", {},
     h("p", { class: "small muted" }, "Pop-up text on screen (max 4 words). Edits save when you leave the box."),
+    h("div", { class: "card" }, h("label", { class: "f" }, "Top banner text"), banner),
     h("div", { class: "card" }, j.callouts.length ? j.callouts.map(c => {
       const inp = h("input", { type: "text", value: c.text, maxlength: "40" });
       inp.addEventListener("change", () => act("PATCH", `/callouts/${c.i}`, { text: inp.value }, "Saved"));
