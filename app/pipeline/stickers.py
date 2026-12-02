@@ -46,7 +46,7 @@ def schedule(duration: float, emphasis: list[float], density: str, theme: dict,
                 chosen.append(t)
             t += target_gap
     names = THEME_ORDER.get(str(theme.get("sticker_theme")), THEME_ORDER["guide"])
-    files = [name for name in names if (ASSET_ROOT / style / f"{name}.png").is_file()]
+    files = [f"{name}.png" for name in names if (ASSET_ROOT / style / f"{name}.png").is_file()]
     if not files:
         return []
     return [{"id": i, "s": t, "e": min(duration, t + 1.35), "style": style,
