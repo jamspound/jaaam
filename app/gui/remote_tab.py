@@ -15,6 +15,7 @@ from ..core import settings as settings_mod
 from ..core.paths import DATA
 from ..remote import auth, net
 from ..remote.server import get_server
+from .i18n import tr
 
 MAC = sys.platform == "darwin"
 
@@ -257,12 +258,13 @@ class RemoteTab(QScrollArea):
     def set_password(self):
         pw = self.pw.text()
         if len(pw) < 8:
-            QMessageBox.warning(self, "Password", "Use at least 8 characters.")
+            lang = getattr(self.win, "ui_language", "en")
+            QMessageBox.warning(self, tr("Password", lang), tr("Use at least 8 characters.", lang))
             return
         auth.set_password(pw)
         self.pw.clear()
         self.refresh()
-        self.win.statusBar().showMessage("Phone-app password saved", 3000)
+        self.win.statusBar().showMessage(tr("Phone-app password saved", self.win.ui_language), 3000)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, "Folder the phone can open")
@@ -272,8 +274,8 @@ class RemoteTab(QScrollArea):
     def check_lan(self):
         if MAC:
             ips = net.lan_ips()
-            self.lan_state.setText(("On this Wi-Fi: " + ", ".join(f"http://{i}:{self.port.value()}" for i in ips))
-                                   if ips else "Not connected to a Wi-Fi/LAN")
+            self.lan_state.setText((tr("On this Wi-Fi: ", self.win.ui_language) + ", ".join(f"http://{i}:{self.port.value()}" for i in ips))
+                                   if ips else tr("Not connected to a Wi-Fi/LAN", self.win.ui_language))
             return
         st = net.lan_status(self.port.value())
         self._lan = st
@@ -281,11 +283,16 @@ class RemoteTab(QScrollArea):
         parts = []
         for n in st["networks"]:
             ok = n["category"] in ("Private", "DomainAuthenticated")
-            parts.append(f"{n['alias']} ({n['name']}): <b>{n['category']}</b> {'✓' if ok else '- phones blocked'}")
-        parts.append("Firewall rule: " + ("<b>allowed</b> ✓" if st["rule"] else "<b>missing</b>"))
-        self.lan_state.setText("<br>".join(parts) or "No network found")
+            category = tr(n["category"], self.win.ui_language)
+            blocked = "- " + tr("phones blocked", self.win.ui_language) if not ok else "✓"
+            parts.append(f"{n['alias']} ({n['name']}): <b>{category}</b> {blocked}")
+        parts.append(tr("Firewall rule: ", self.win.ui_language) +
+                     (f"<b>{tr('allowed', self.win.ui_language)}</b> ✓" if st["rule"] else
+                      f"<b>{tr('missing', self.win.ui_language)}</b>"))
+        self.lan_state.setText("<br>".join(parts) or tr("No network found", self.win.ui_language))
         self.b_lan.setEnabled(bool(pub) or not st["rule"])
-        self.b_lan.setText("Allow my phone on this Wi-Fi" if (pub or not st["rule"]) else "All set ✓")
+        self.b_lan.setText(tr("Allow my phone on this Wi-Fi", self.win.ui_language)
+                           if (pub or not st["rule"]) else tr("All set ✓", self.win.ui_language))
 
     def fix_lan(self):
         st = getattr(self, "_lan", None) or net.lan_status(self.port.value())
@@ -293,31 +300,34 @@ class RemoteTab(QScrollArea):
         make_private = []
         if pub:
             names = ", ".join(f"'{n['name']}'" for n in pub)
-            r = QMessageBox.question(self, "Home network?", f"Windows treats {names} as a Public network, which blocks your "
-                                     "phone.\n\nIs this your own home/office Wi-Fi? Choose Yes to mark it Private "
-                                     "(recommended at home). Choose No on cafe/hotel Wi-Fi.",
+            r = QMessageBox.question(self, tr("Home network?", self.win.ui_language),
+                                     tr("Windows treats ", self.win.ui_language) + names +
+                                     tr(" as a Public network, which blocks your phone.\n\nIs this your own home/office Wi-Fi? Choose Yes to mark it Private (recommended at home). Choose No on cafe/hotel Wi-Fi.", self.win.ui_language),
                                      QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if r == QMessageBox.Cancel:
                 return
             if r == QMessageBox.Yes:
                 make_private = [n["alias"] for n in pub]
-        QMessageBox.information(self, "Windows will ask", "Windows will now ask for admin permission once, to allow "
-                                "OnDaGo's port on Private networks" + (" and mark your Wi-Fi Private." if make_private else "."))
+        msg = tr("Windows will now ask for admin permission once, to allow ", self.win.ui_language) + "OnDaGo" + \
+              tr("'s port on Private networks", self.win.ui_language) + \
+              (tr(" and mark your Wi-Fi Private.", self.win.ui_language) if make_private else ".")
+        QMessageBox.information(self, tr("Windows will ask", self.win.ui_language), msg)
         ok, msg = net.allow_lan(self.port.value(), make_private)
         if not ok:
-            QMessageBox.warning(self, "Not changed", msg)
+            QMessageBox.warning(self, tr("Not changed", self.win.ui_language), msg)
         self.check_lan()
 
     def test_ntfy(self):
         cfg = {**settings_mod.load(), "ntfy_topic": self.ntfy.text().strip()}
-        ok = net.notify(cfg, "OnDaGo test", "Notifications work! You'll hear from me when an edit is ready.",
+        ok = net.notify(cfg, "OnDaGo test", tr("Notifications work! You'll hear from me when an edit is ready.", self.win.ui_language),
                         click=self.server.best_url() if self.server.running() else "")
-        QMessageBox.information(self, "ntfy", "Sent - check your phone." if ok else
-                                "Couldn't send. Check the topic and your internet connection.")
+        QMessageBox.information(self, tr("ntfy test", self.win.ui_language),
+                                tr("Sent - check your phone.", self.win.ui_language) if ok else
+                                tr("Couldn't send. Check the topic and your internet connection.", self.win.ui_language))
 
     def sign_out_all(self):
-        if QMessageBox.question(self, "Sign out", "Sign out every phone/browser? They'll need the password or a new QR "
-                                "code.") == QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Sign out", self.win.ui_language),
+                                tr("Sign out every phone/browser? They'll need the password or a new QR code.", self.win.ui_language)) == QMessageBox.Yes:
             auth.sign_out_everyone()
             self.refresh_qr()
 
@@ -349,7 +359,7 @@ class RemoteTab(QScrollArea):
     def start(self):
         ok, msg = self.server.start()
         if not ok:
-            QMessageBox.warning(self, "Phone app", msg)
+            QMessageBox.warning(self, tr("Phone app", self.win.ui_language), msg)
         self.refresh_qr()
 
     def toggle(self):
@@ -366,7 +376,7 @@ class RemoteTab(QScrollArea):
 
     def refresh_qr(self):
         if not self.server.running():
-            self.qr.setText("Start the phone app\nto see the QR code")
+            self.qr.setText(tr("Start the phone app\nto see the QR code", self.win.ui_language))
             self.link.setText("")
             return
         url = f"{self.server.best_url()}/#/?pair={auth.new_pair_code()}"
@@ -375,37 +385,40 @@ class RemoteTab(QScrollArea):
         if not pm.isNull():
             self.qr.setPixmap(pm.scaled(210, 210, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         else:
-            self.qr.setText("pip install qrcode\nfor a QR code")
+            self.qr.setText(tr("pip install qrcode\nfor a QR code", self.win.ui_language))
         self.link.setText(self.server.best_url())
 
     def refresh(self):
         s = settings_mod.load()
-        self.pw_state.setText("Password is set" if s.get("remote_password_hash") else
-                              "<span style='color:#FFB020'>No password yet - set one to turn the phone app on</span>")
+        self.pw_state.setText(tr("Password is set", self.win.ui_language) if s.get("remote_password_hash") else
+                              f"<span style='color:#FFB020'>{tr('No password yet - set one to turn the phone app on', self.win.ui_language)}</span>")
         running = self.server.running()
-        self.b_start.setText("Stop" if running else "Start")
-        self.state.setText(f"Running on port {self.server.port}" if running else "Off")
+        self.b_start.setText(tr("Stop", self.win.ui_language) if running else tr("Start", self.win.ui_language))
+        self.state.setText((tr("Running on port ", self.win.ui_language) + str(self.server.port))
+                           if running else tr("Off", self.win.ui_language))
         if not self.isVisible() and not running:
             return
         ts = net.tailscale_info()
         if not ts["installed"]:
-            self.ts.setText("Not installed")
+            self.ts.setText(tr("Not installed", self.win.ui_language))
         elif not ts["running"]:
-            self.ts.setText("Installed but not connected - open Tailscale and log in")
+            self.ts.setText(tr("Installed but not connected - open Tailscale and log in", self.win.ui_language))
         else:
-            self.ts.setText(f"Connected: {ts['ip']}  ({ts['dns'] or 'no MagicDNS name'})")
+            self.ts.setText(tr("Connected: ", self.win.ui_language) + ts["ip"] + "  (" +
+                            (ts["dns"] or tr("no MagicDNS name", self.win.ui_language)) + ")")
         if running:
             u = self.server.urls()
-            lines = [f"<b>On this Wi-Fi:</b> {x}" for x in u["lan"][:2]]
+            lines = [f"<b>{tr('On this Wi-Fi: ', self.win.ui_language).strip()}</b> {x}" for x in u["lan"][:2]]
             if u["tailscale"]:
                 lines.append(f"<b>Tailscale:</b> {u['tailscale']}")
             if u["tailscale_https"]:
                 lines.append(f"<b>Tailscale HTTPS:</b> {u['tailscale_https']}")
             if u["public"]:
-                lines.append(f"<b>Public link:</b> {u['public']}")
+                lines.append(f"<b>{tr('Public link: ', self.win.ui_language).strip()}</b> {u['public']}")
             elif s.get("remote_tunnel") in ("quick", "named"):
                 err = self.server.tunnel.error if self.server.tunnel else ""
-                lines.append("<b>Public link:</b> starting..." + (f" ({err})" if err else ""))
+                lines.append(f"<b>{tr('Public link: ', self.win.ui_language).strip()}</b> " +
+                             tr("starting...", self.win.ui_language) + (f" ({err})" if err else ""))
             if self.server.error:
                 lines.append(f"<span style='color:#FFB020'>{self.server.error}</span>")
             self.urls.setText("<br>".join(lines))
@@ -414,7 +427,7 @@ class RemoteTab(QScrollArea):
         else:
             self.urls.setText("")
             if self.qr.pixmap() is None or self.qr.pixmap().isNull():
-                self.qr.setText("Start the phone app\nto see the QR code")
+                self.qr.setText(tr("Start the phone app\nto see the QR code", self.win.ui_language))
 
 
 def autostart_server(win) -> None:

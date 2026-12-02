@@ -85,7 +85,8 @@ class SettingsTab(QScrollArea):
             box = QHBoxLayout()
             e = line(key, "not set")
             b = QPushButton("Browse")
-            b.clicked.connect(lambda: (lambda d: d and e.setText(d))(QFileDialog.getExistingDirectory(self, title)))
+            b.clicked.connect(lambda: (lambda d: d and e.setText(d))(
+                QFileDialog.getExistingDirectory(self, tr(title, getattr(self.win, "ui_language", "en")))))
             box.addWidget(e)
             box.addWidget(b)
             return box
@@ -141,7 +142,8 @@ class SettingsTab(QScrollArea):
         logo_edit = line("logo_path", "Empty = logo off")
         logo_btn = QPushButton("Browse")
         logo_btn.clicked.connect(lambda: (lambda p: p and logo_edit.setText(p))(
-            QFileDialog.getOpenFileName(self, "Choose channel logo", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")[0]))
+            QFileDialog.getOpenFileName(self, tr("Choose channel logo", getattr(self.win, "ui_language", "en")), "",
+                                        "Images (*.png *.jpg *.jpeg *.webp *.bmp)")[0]))
         logo_row.addWidget(logo_edit)
         logo_row.addWidget(logo_btn)
         f.addRow("Logo file", logo_row)
@@ -235,7 +237,8 @@ class SettingsTab(QScrollArea):
         e = line("youtube_client_secret", "client_secret.json (OAuth Desktop app)")
         b = QPushButton("Browse")
         b.clicked.connect(lambda: (lambda p: p and e.setText(p))(
-            QFileDialog.getOpenFileName(self, "client_secret.json", "", "JSON (*.json)")[0]))
+            QFileDialog.getOpenFileName(self, tr("client_secret.json (OAuth Desktop app)",
+                                                getattr(self.win, "ui_language", "en")), "", "JSON (*.json)")[0]))
         cs.addWidget(e)
         cs.addWidget(b)
         f.addRow("OAuth client file", cs)
@@ -303,7 +306,7 @@ class SettingsTab(QScrollArea):
         from ..upload import youtube
         try:
             name = youtube.connect(self.win.cfg.get("youtube_client_secret", ""))
-            self.yt_status.setText(f"Connected: {name}")
+            self.yt_status.setText(tr("Connected: ", self.win.ui_language) + name)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "YouTube", str(e))
 
@@ -313,7 +316,7 @@ class SettingsTab(QScrollArea):
         s = self.win.cfg
         try:
             name = instagram.check(s["instagram_user_id"], s["instagram_access_token"], s["instagram_api_version"])
-            self.ig_status.setText(f"Connected: @{name}")
+            self.ig_status.setText(tr("Connected: ", self.win.ui_language) + "@" + name)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "Instagram", str(e))
 
