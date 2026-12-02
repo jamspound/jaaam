@@ -798,6 +798,13 @@ class ProjectsPage(QWidget):
         top = QHBoxLayout()
         top.addWidget(label("Projects", "h1"))
         top.addStretch()
+        rb = QPushButton("Refresh")
+        rb.clicked.connect(self.refresh)
+        top.addWidget(rb)
+        self.delete_btn = QPushButton("Delete")
+        self.delete_btn.setEnabled(False)
+        self.delete_btn.clicked.connect(self.delete_selected)
+        top.addWidget(self.delete_btn)
         nb = QPushButton("＋  New edit")
         nb.setObjectName("primary")
         nb.clicked.connect(lambda: win.go("create"))
@@ -812,6 +819,7 @@ class ProjectsPage(QWidget):
         self.list.setMovement(QListWidget.Static)
         self.list.setSpacing(10)
         self.list.setWordWrap(True)
+        self.list.currentItemChanged.connect(lambda *_: self.delete_btn.setEnabled(self.list.currentItem() is not None))
         self.list.itemDoubleClicked.connect(lambda it: self.win.open_job(Job(it.data(Qt.UserRole))))
         lay.addWidget(self.list, 1)
         self.empty = label("No projects yet. Go to New edit and drop a video.", "muted")
@@ -824,6 +832,7 @@ class ProjectsPage(QWidget):
     def refresh(self):
         self.list.clear()
         jobs = Job.list_recent(60)
+        self.delete_btn.setEnabled(False)
         self.empty.setVisible(not jobs)
         self.list.setVisible(bool(jobs))
         stage_txt = {"rendered": "✅ Done", "needs_broll": "⚠️ Needs you", "analyzed": "📝 Ready to review",
@@ -852,6 +861,20 @@ class ProjectsPage(QWidget):
             t.done.connect(lambda n: n and self.refresh())
             self._cover_task = t
             t.start()
+
+    def delete_selected(self):
+        it = self.list.currentItem()
+        if it is None:
+            return
+        folder = Path(it.data(Qt.UserRole))
+        lang = getattr(self.win, "ui_language", "en")
+        title = tr("Delete project", lang)
+        question = tr("Are you sure you want to delete this project?", lang) + f"\n{folder.name}"
+        if QMessageBox.question(self, title, question, QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) != QMessageBox.Yes:
+            return
+        Job.delete_folder(folder)
+        self.refresh()
 
 
 TILE_W, TILE_H = 256, 144

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import time
 from pathlib import Path
 from typing import Any
@@ -26,13 +27,16 @@ def _jsonable(o: Any):
 
 
 class Job:
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, *, create: bool = True):
         self.dir = Path(folder)
-        self.dir.mkdir(parents=True, exist_ok=True)
+        if create:
+            self.dir.mkdir(parents=True, exist_ok=True)
         self.plan_file = self.dir / "plan.json"
         self.plan: dict[str, Any] = {}
         if self.plan_file.exists():
             self.plan = json.loads(self.plan_file.read_text(encoding="utf-8"))
+            if not isinstance(self.plan, dict):
+                raise ValueError("invalid project plan")
 
     @classmethod
     def create(cls, source: "str | Path | list", **extra) -> "Job":
@@ -50,9 +54,47 @@ class Job:
 
     @classmethod
     def list_recent(cls, n: int = 30) -> list["Job"]:
-        dirs = sorted([d for d in JOBS.iterdir() if (d / "plan.json").exists()], key=lambda d: d.stat().st_mtime,
-                      reverse=True)
-        return [cls(d) for d in dirs[:n]]
+        try:
+            root = JOBS.resolve()
+            entries = list(JOBS.iterdir()) if JOBS.is_dir() else []
+        except OSError:
+            return []
+        dirs = []
+        for d in entries:
+            try:
+                resolved = d.resolve()
+                plan = d / "plan.json"
+                if not d.is_dir() or resolved.parent != root or not plan.is_file() or plan.resolve().parent != resolved:
+                    continue
+                dirs.append((d, plan.stat().st_mtime))
+            except (OSError, RuntimeError):
+                # Explorer may remove a project while the list is being refreshed.
+                continue
+        dirs.sort(key=lambda item: item[1], reverse=True)
+        jobs = []
+        for d, _ in dirs[:n]:
+            try:
+                jobs.append(cls(d, create=False))
+            except (OSError, ValueError, json.JSONDecodeError):
+                # Ignore an incomplete or concurrently deleted project.
+                continue
+        return jobs
+
+    @classmethod
+    def delete_folder(cls, folder: str | Path) -> bool:
+        """Delete one project folder, and only when it is a direct child of JOBS."""
+        try:
+            root = JOBS.resolve()
+            target = Path(folder).resolve()
+            if target == root or target.parent != root or not target.is_dir():
+                return False
+            plan = target / "plan.json"
+            if not plan.is_file() or plan.resolve().parent != target:
+                return False
+            shutil.rmtree(target)
+            return True
+        except (OSError, RuntimeError):
+            return False
 
     @property
     def source(self) -> Path:

@@ -72,9 +72,19 @@ def _safe_job(name: str) -> Job:
     if not re.fullmatch(r"[A-Za-z0-9_\-]{1,120}", name or ""):
         raise HTTPException(404, "no such project")
     d = JOBS / name
-    if not (d / "plan.json").exists():
+    try:
+        root = JOBS.resolve()
+        resolved = d.resolve()
+        plan = d / "plan.json"
+        valid = (d.is_dir() and resolved.parent == root and plan.is_file() and plan.resolve().parent == resolved)
+    except (OSError, RuntimeError):
+        valid = False
+    if not valid:
         raise HTTPException(404, "no such project")
-    return Job(d)
+    try:
+        return Job(d, create=False)
+    except (OSError, ValueError, json.JSONDecodeError):
+        raise HTTPException(404, "no such project") from None
 
 
 def _inside(p: Path, roots: list[Path]) -> bool:
@@ -779,6 +789,13 @@ def create_app(server: RemoteServer) -> FastAPI:
         out = [job_summary(j) for j in Job.list_recent(40)]
         covers.make_in_background([str(JOBS / d["name"]) for d in out if not d["thumb"]])
         return out
+
+    @app.delete("/api/jobs/{name}", dependencies=[Depends(authed)])
+    def delete_job(name: str):
+        _safe_job(name)
+        if not Job.delete_folder(JOBS / name):
+            raise HTTPException(404, "no such project")
+        return {"ok": True}
 
     @app.post("/api/jobs", dependencies=[Depends(authed)])
     async def new_job(req: Request):

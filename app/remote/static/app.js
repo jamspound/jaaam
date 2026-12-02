@@ -233,6 +233,12 @@ function stageChip(j) {
 }
 function projCard(j) {
   const t = j.task, busy = t && (t.state === "running" || t.state === "queued");
+  const del = async e => {
+    e.stopPropagation();
+    if (!confirm(`Delete project "${j.title || j.name}"?`)) return;
+    try { await api("DELETE", "/api/jobs/" + encodeURIComponent(j.name)); await loadHome(); }
+    catch (err) { if (err.status !== 401) toast(err.message, true); }
+  };
   return h("div", { class: "pcard tap", "data-job": j.name, onclick: () => location.hash = "#/job/" + encodeURIComponent(j.name) },
     h("div", { class: "th", style: j.thumb ? `background-image:url('${j.thumb}')` : "" }, j.thumb ? "" : "🎬",
       j.edit_duration || j.duration ? h("span", { class: "dur" }, fmt(j.edit_duration || j.duration)) : null),
@@ -240,9 +246,11 @@ function projCard(j) {
       h("div", { class: "ttl ell" }, j.title || j.name),
       h("div", { class: "row small muted", style: "margin-top:6px;gap:8px" }, stageChip(j),
         j.created ? h("span", {}, new Date(j.created * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" })) : null),
-      busy ? h("div", { style: "margin-top:8px" }, h("div", { class: "bar" + (t.state === "queued" ? " ind" : "") },
+      h("div", { class: "row", style: "margin-top:8px;justify-content:space-between;gap:8px" },
+        busy ? h("div", { class: "grow" }, h("div", { class: "bar" + (t.state === "queued" ? " ind" : "") },
         h("i", { style: `width:${Math.round(t.progress * 100)}%` })),
-        h("div", { class: "small muted ell", style: "margin-top:4px" }, t.msg || t.label)) : null));
+        h("div", { class: "small muted ell", style: "margin-top:4px" }, t.msg || t.label)) : null,
+        h("button", { class: "btn sm danger", onclick: del }, "Delete"))));
 }
 function patchHomeCard(t) {
   const el = document.querySelector(`[data-job="${CSS.escape(t.job)}"]`);
