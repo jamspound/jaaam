@@ -23,6 +23,7 @@
   "caption_style": "cinema",
   "caption_keywords": true,
   "callouts": true,
+  "popup_theme": "black_yellow",
   "zoom_style": "jumpcut",
   "progress_bar": true,
   "doodles": true,

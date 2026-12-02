@@ -343,7 +343,8 @@ def _vertical(job: Job, clip: Path, c: dict, dur: float, info: dict, tr: dict, c
     if cfg.get("clips_captions", True) and (words or c.get("hook")):
         ass = captions.write(job.dir / f"{base}.ass", captions.build_ass(
             words, [], 1080, 1920, cfg.get("caption_style", "cinema"), [], hook=c.get("hook", ""),
-            show_captions=bool(words) and cfg.get("captions", True), duration=dur))
+            show_captions=bool(words) and cfg.get("captions", True), duration=dur,
+            popup_theme=cfg.get("popup_theme", "black_yellow")))
         ass_name = ass.name
     if ass_name:
         g += f";[v0]ass={ass_name}:fontsdir=fonts[v]"

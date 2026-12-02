@@ -345,6 +345,10 @@ AR = {
     "mixed formats: all matched to": "تنسيقات مختلطة؛ تمت مواءمة الكل مع",
     "Pick YouTube, Reel or both.": "اختر يوتيوب أو ريلز أو كليهما.",
     "Check it and press Render.": "تحقق منه واضغط «تصيير».",
+    "Pop-up theme": "مظهر النوافذ المنبثقة",
+    "Black text on pale yellow box": "نص أسود على صندوق أصفر فاتح",
+    "Maroon text on pale yellow box": "نص عنابي على صندوق أصفر فاتح",
+    "Dark red text on pale yellow box": "نص أحمر داكن على صندوق أصفر فاتح",
 }
 
 _EN = {arabic: english for english, arabic in AR.items()}

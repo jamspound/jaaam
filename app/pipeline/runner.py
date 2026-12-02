@@ -11,6 +11,7 @@ from typing import Callable
 
 from ..core import ffmpeg
 from ..core.job import Job
+from ..core.text import truncate_text
 from . import captions, cuts, face, render, restarts
 from . import layout as layout_mod
 from .broll import BrollResolver, build_slots
@@ -172,7 +173,7 @@ def analyze(job: Job, cfg: dict, log: Log, progress: Prog) -> None:
     by_id = {s["id"]: s for s in segs}
     plan["zooms"] = [{"s": by_id[i]["s"], "e": by_id[i]["e"]} for i in visuals.get("zoom_ids", []) if i in by_id]
     plan["callouts"] = [{"s": by_id[c["segment_id"]]["s"], "e": by_id[c["segment_id"]]["s"] + 1.6,
-                         "text": c["text"][:40], "enabled": True}
+                         "text": truncate_text(c["text"], 40), "enabled": True}
                         for c in visuals.get("callouts", []) if c["segment_id"] in by_id]
     plan["doodles"], plan["outlines"] = [], []
     if cfg.get("doodles", True) and segs:
@@ -366,7 +367,8 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
                                                 show_captions=caption_flags(plan, cfg)["youtube"],
                                                 cta=cfg.get("cta_youtube", ""), duration=tl.duration,
                                                 cards=_cards(by, 0.0, tl.duration, geo, lm, W, H),
-                                                regions=layout_mod.caption_regions(by, lm, geo, 0.0, tl.duration)))
+                                                regions=layout_mod.caption_regions(by, lm, geo, 0.0, tl.duration),
+                                                popup_theme=cfg.get("popup_theme", "black_yellow")))
         outputs["youtube"] = str(render.render_final(
             job.dir, base, base_info, job.path("youtube.mp4"), vertical=False, t0=0, t1=tl.duration,
             broll=by, ass_file=ass.name, cfg=cfg, pieces=pieces, face_track=trk, layout="",
@@ -404,7 +406,8 @@ def render_all(job: Job, cfg: dict, log: Log, progress: Prog) -> dict:
                              captions.build_ass(rw, rc, 1080, 1920, cfg.get("caption_style", "cinema"), kw, hook=hook,
                                                 show_captions=caption_flags(plan, cfg)["reel"],
                                                 cta=cfg.get("cta_reel", ""), duration=t1 - t0,
-                                                cards=_cards(by, t0, t1, geo, lm, 1080, 1920)))
+                                                cards=_cards(by, t0, t1, geo, lm, 1080, 1920),
+                                                popup_theme=cfg.get("popup_theme", "black_yellow")))
         layout = cfg.get("vertical_layout", "face")
         if layout == "face" and plan.get("face_ratio", 0) < 0.3 and not plan.get("screen"):
             layout = "blur"  # screen recordings / no face: letterbox on blurred background

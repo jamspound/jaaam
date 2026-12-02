@@ -1,0 +1,51 @@
+{
+  "subscribe.mp4@english_anton": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@landscape_black_yellow": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@landscape_maroon_yellow": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@landscape_red_yellow": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@portrait_black_yellow": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@portrait_maroon_yellow": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  },
+  "popups.mp4@portrait_red_yellow": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "duration": 6.0,
+    "has_audio": true
+  }
+}

@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import ImageFont
 
 from ..core.paths import font_path
+from ..core.text import has_arabic, truncate_text
 from .cuts import norm
 
 
@@ -42,6 +43,31 @@ STYLES = {
                     1, "&H80000000", 48, 48, False, False, "&H00000000", False),
 }
 CALLOUT_FONT = "Anton-Regular.ttf"
+POPUP_THEMES = {
+    "black_yellow": "&H00111111",
+    "maroon_yellow": "&H00240F6D",
+    "red_yellow": "&H0000008B",
+}
+POPUP_BOX = "&H00A8F2FF"  # #FFF2A8 in ASS's BBGGRR order
+
+
+def _popup_text(text: str, limit: int) -> tuple[str, bool]:
+    raw = str(text or "")
+    rtl = has_arabic(raw)
+    if not rtl:
+        return esc(raw.upper())[:limit], False
+    words = truncate_text(raw, limit).split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        if current and len(current) + len(word) + 1 > 24:
+            lines.append(current)
+            current = word
+        else:
+            current = f"{current} {word}".strip()
+    if current:
+        lines.append(current)
+    return r"\N".join(esc(line) for line in lines), True
 
 
 def font_family(file: str) -> tuple[str, bool]:
@@ -81,13 +107,16 @@ def chunk_words(words: list[dict], max_words: int, max_chars: int) -> list[list[
 def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_name: str = "cinema",
               keywords: list[str] | None = None, hook: str = "", show_captions: bool = True,
               cta: str = "", duration: float = 0.0, cards: list[dict] | None = None,
-              regions: list[tuple[float, float, int]] | None = None) -> str:
+              regions: list[tuple[float, float, int]] | None = None,
+              popup_theme: str = "black_yellow") -> str:
     """words/callouts already in OUTPUT time: words [{w,s,e}], callouts [{s,e,text}].
     regions: split-screen moments (start, end, centre x) - captions move under the panel there."""
     st = STYLES.get(style_name, STYLES["bold_pop"])
     portrait = H > W
     fam, bold = font_family(st.font_file)
     cfam, _ = font_family(CALLOUT_FONT)
+    afam, _ = font_family("ArefRuqaa-Bold.ttf")
+    popup_color = POPUP_THEMES.get(popup_theme, POPUP_THEMES["black_yellow"])
     size = int(W * (st.size_portrait if portrait else st.size_landscape))
     margin_v = int(H * (0.27 if portrait else 0.075))
     call_size = int(W * (0.095 if portrait else 0.058))
@@ -109,6 +138,10 @@ Style: Callout,{cfam},{call_size},&H00FFFFFF,&H000000FF,&H00242DFF,&H00000000,0,
 Style: CTA,{cfam},{int(call_size * 0.95)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(8, int(call_size * 0.25))},0,2,40,40,{int(H * (0.42 if portrait else 0.30))},1
 Style: Card,{cfam},{int(W * (0.14 if portrait else 0.11))},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,2,0,1,{max(4, int(W * 0.006))},{max(4, int(W * 0.006))},5,{int(W * 0.08)},{int(W * 0.08)},0,1
 Style: Hook,{cfam},{int(call_size * 0.9)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(6, int(call_size * 0.2))},0,8,40,40,{call_margin},1
+    Style: CalloutAR,{afam},{call_size},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
+    Style: CTAAR,{afam},{int(call_size * 0.95)},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,2,{int(W * 0.035)},{int(W * 0.035)},{int(H * (0.42 if portrait else 0.30))},1
+    Style: CardAR,{afam},{int(W * (0.14 if portrait else 0.11))},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(W * 0.02))},0,5,{int(W * 0.035)},{int(W * 0.035)},0,1
+    Style: HookAR,{afam},{int(call_size * 0.9)},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -150,24 +183,27 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 lead = "{\\fad(60,0)}" if i == 0 else ""
                 ev.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{where}{lead}{' '.join(parts)}")
     for c in callouts:
-        txt = esc(c["text"].upper())[:40]
-        ev.append(f"Dialogue: 1,{ts(c['s'])},{ts(c['e'])},Callout,,0,0,0,,"
+        txt, rtl = _popup_text(c["text"], 40)
+        ev.append(f"Dialogue: 1,{ts(c['s'])},{ts(c['e'])},{'CalloutAR' if rtl else 'Callout'},,0,0,0,,"
                   f"{{\\fscx30\\fscy30\\frz-3\\t(0,140,\\fscx112\\fscy112)\\t(140,230,\\fscx100\\fscy100)\\fad(0,180)}}{txt}")
     if hook:
-        ev.append(f"Dialogue: 2,{ts(0)},{ts(2.6)},Hook,,0,0,0,,"
+        hook_text, hook_rtl = _popup_text(hook, 48)
+        ev.append(f"Dialogue: 2,{ts(0)},{ts(2.6)},{'HookAR' if hook_rtl else 'Hook'},,0,0,0,,"
                   f"{{\\fscx40\\fscy40\\t(0,160,\\fscx105\\fscy105)\\t(160,260,\\fscx100\\fscy100)\\fad(0,200)}}"
-                  f"{esc(hook.upper())[:48]}")
+                  f"{hook_text}")
     for c in cards or []:
         st_ms = int((c["e"] - c["s"]) * 1000)
         where = f"\\pos({c['pos'][0]},{c['pos'][1]})\\fs{c['size']}" if c.get("pos") else ""
-        ev.append(f"Dialogue: 4,{ts(c['s'] + 0.12)},{ts(c['e'] - 0.05)},Card,,0,0,0,,"
+        card_text, card_rtl = _popup_text(c["text"], 32)
+        ev.append(f"Dialogue: 4,{ts(c['s'] + 0.12)},{ts(c['e'] - 0.05)},{'CardAR' if card_rtl else 'Card'},,0,0,0,,"
                   f"{{{where}\\fscx40\\fscy40\\t(0,170,\\fscx108\\fscy108)\\t(170,280,\\fscx100\\fscy100)"
-                  f"\\t(280,{max(300, st_ms)},\\fscx106\\fscy106)\\fad(0,120)}}{esc(c['text'].upper())[:32]}")
+                  f"\\t(280,{max(300, st_ms)},\\fscx106\\fscy106)\\fad(0,120)}}{card_text}")
     if cta and duration > 4:
         t0 = max(0.0, duration - 2.4)
-        ev.append(f"Dialogue: 3,{ts(t0)},{ts(duration)},CTA,,0,0,0,,"
+        cta_text, cta_rtl = _popup_text(cta, 40)
+        ev.append(f"Dialogue: 3,{ts(t0)},{ts(duration)},{'CTAAR' if cta_rtl else 'CTA'},,0,0,0,,"
                   f"{{\\fscx20\\fscy20\\t(0,180,\\fscx112\\fscy112)\\t(180,300,\\fscx100\\fscy100)"
-                  f"\\t(900,1100,\\frz-4)\\t(1100,1300,\\frz4)\\t(1300,1450,\\frz0)}}{esc(cta.upper())[:40]}")
+                  f"\\t(900,1100,\\frz-4)\\t(1100,1300,\\frz4)\\t(1300,1450,\\frz0)}}{cta_text}")
     return head + "\n".join(ev) + "\n"
 
 

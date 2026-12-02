@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from ..core.paths import FONTS
+from ..core.text import draw_text as draw_pil_text, has_arabic, pil_font, text_width, truncate_text
 
 VOX_FPS = 12
 KINDS = ("headline", "quote", "number", "map", "timeline", "photo")
@@ -61,18 +62,22 @@ def ensure_fonts(log=None) -> None:
         log and log(f"Explainer serif font not available ({e}); using Poppins")
 
 
-_fonts: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+_fonts: dict[tuple[str, int, bool], ImageFont.FreeTypeFont] = {}
 
 
-def font(kind: str, size: float) -> ImageFont.FreeTypeFont:
+def font(kind: str, size: float, text: str = "") -> ImageFont.FreeTypeFont:
     """display = Anton (condensed caps), serif / serif_bold = Libre Baskerville, sans = Poppins."""
     size = max(8, int(size))
-    key = (kind, size)
+    arabic = has_arabic(text)
+    key = (kind, size, arabic)
     if key in _fonts:
         return _fonts[key]
     f = None
     try:
-        if kind == "display" and (FONTS / "Anton-Regular.ttf").exists():
+        if arabic:
+            name = "Anton-Regular.ttf" if kind == "display" else SERIF if kind.startswith("serif") else "Poppins-SemiBold.ttf"
+            f = pil_font(FONTS / name, size, text)
+        elif kind == "display" and (FONTS / "Anton-Regular.ttf").exists():
             f = ImageFont.truetype(str(FONTS / "Anton-Regular.ttf"), size)
         elif kind.startswith("serif") and (FONTS / SERIF).exists():
             f = ImageFont.truetype(str(FONTS / SERIF), size)
@@ -124,7 +129,7 @@ def rnd(seed: str) -> np.random.Generator:
 
 
 def text_w(f: ImageFont.FreeTypeFont, s: str) -> float:
-    return f.getlength(s)
+    return text_width(f, s)
 
 
 def cap(f: ImageFont.FreeTypeFont) -> float:
@@ -152,14 +157,15 @@ def wrap(words: list[str], f: ImageFont.FreeTypeFont, max_w: float) -> list[list
 def fit(words: list[str], kind: str, max_w: float, max_h: float, max_lines: int, start: float,
         lead: float = 1.08) -> tuple[ImageFont.FreeTypeFont, list[list[str]]]:
     size = start
+    text = " ".join(words)
     while size > 12:
-        f = font(kind, size)
+        f = font(kind, size, text)
         lines = wrap(words, f, max_w)
         if len(lines) <= max_lines and len(lines) * size * lead <= max_h and \
                 all(text_w(f, " ".join(ln)) <= max_w for ln in lines):
             return f, lines
         size *= 0.93
-    f = font(kind, 12)
+    f = font(kind, 12, text)
     return f, wrap(words, f, max_w)
 
 
@@ -307,7 +313,9 @@ class Ctx:
 # =============================================================== headline
 def _headline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     im = c.bg(fr)
-    words = [w for w in re.sub(r"\s+", " ", str(s.get("text", ""))).upper().split() if w][:9] or ["WATCH", "THIS"]
+    raw = re.sub(r"\s+", " ", str(s.get("text", "")))
+    rtl = has_arabic(raw)
+    words = [w for w in (raw if rtl else raw.upper()).split() if w][:9] or ["WATCH", "THIS"]
     f, lines = fit(words, "display", c.bw * 0.94, c.bh * 0.70, 3 if not c.portrait else 4,
                    c.bh * (0.30 if not c.portrait else 0.22), 1.12)
     ch = cap(f)
@@ -323,10 +331,16 @@ def _headline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     y = base
     for ln in lines:
         lw = text_w(f, " ".join(ln))
-        x = c.box[0] + (c.bw - lw) / 2
+        x = c.box[0] + (c.bw - lw) / 2 + (lw if rtl else 0)
         for w in ln:
-            pos.append((w, x, y, text_w(f, w)))
-            x += text_w(f, w + " ")
+            ww = text_w(f, w)
+            if rtl:
+                x -= ww
+                pos.append((w, x, y, ww))
+                x -= text_w(f, " ")
+            else:
+                pos.append((w, x, y, ww))
+                x += text_w(f, w + " ")
         y += pitch
     step = min(0.16, 1.1 / max(1, len(pos)))
     last = 0.12 + step * (len(pos) - 1)
@@ -352,15 +366,19 @@ def _headline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
             continue
         dx, dy = jit(fr, f"w{i}", 1.4)
         drop = (1 - ease_out(p)) * -ch * 0.35
-        d.text((x + dx, yb + dy + drop), w, font=f, fill=INK + (int(255 * min(1, p * 1.6)),), anchor="ls")
+        tx = x + (ww if rtl else 0)
+        draw_pil_text(d, (tx + dx, yb + dy + drop), w, font=f,
+                      fill=INK + (int(255 * min(1, p * 1.6)),), anchor="rs" if rtl else "ls")
     if dl:
         p = prog(t, last + 0.35, 0.3)
         yy = pos[-1][2] + ch * 0.55 + cap(fd)
+        detail_rtl = has_arabic(detail)
         for ln in dl:
             s2 = " ".join(ln)
             dx, dy = jit(fr, "det", 1.0)
-            d.text((c.box[0] + (c.bw - text_w(fd, s2)) / 2 + dx, yy + dy), s2, font=fd, fill=MUTE + (int(255 * p),),
-                   anchor="ls")
+            tx = c.box[0] + (c.bw - text_w(fd, s2)) / 2
+            draw_pil_text(d, (tx + (text_w(fd, s2) if detail_rtl else 0) + dx, yy + dy), s2, font=fd,
+                          fill=MUTE + (int(255 * p),), anchor="rs" if detail_rtl else "ls")
             yy += dpitch
     im.alpha_composite(lay)
     return im
@@ -410,17 +428,23 @@ def _quote_sheet(w: int, h: int, sentence: str, phrase: str, portrait: bool, see
     txt = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
     dt = ImageDraw.Draw(txt)
     a, b = _find_span(words, phrase)
+    rtl = has_arabic(sentence)
     boxes = []
     k = 0
     y = pad * 1.1 + head - f.size
     for ln in lines:
-        x = pad
+        line_width = text_w(f, " ".join(ln))
+        x = pad + line_width if rtl else pad
         for wd in ln:
             ww = text_w(f, wd)
-            dt.text((x, y), wd, font=f, fill=INK)
+            if rtl:
+                x -= ww
+                draw_pil_text(dt, (x + ww, y), wd, font=f, fill=INK, anchor="rs")
+            else:
+                draw_pil_text(dt, (x, y), wd, font=f, fill=INK)
             if a <= k < b:
                 boxes.append((x, y, ww))
-            x += text_w(f, wd + " ")
+            x += -text_w(f, " ") if rtl else text_w(f, wd + " ")
             k += 1
         y += lead
     mask = torn_mask(sw, sh, seed + "tear", "b", 0.010)
@@ -430,6 +454,7 @@ def _quote_sheet(w: int, h: int, sentence: str, phrase: str, portrait: bool, see
 def _quote(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     im = c.bg(fr)
     sentence = str(s.get("detail") or s.get("text") or "").strip().strip('"')
+    rtl = has_arabic(sentence)
     sheet, txt, boxes, fs, mask = _quote_sheet(int(c.w), int(c.bh), sentence, str(s.get("text", "")), c.portrait,
                                                c.seed)
     sh = sheet.copy()
@@ -439,17 +464,21 @@ def _quote(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
         rows: dict[float, list] = {}
         for x, y, ww in boxes:
             rows.setdefault(round(y), []).append((x, ww))
-        total = sum(ww for _, _, ww in boxes)
+        total = (sum(max(x + ww for x, ww in items) - min(x for x, _ in items) for items in rows.values())
+                 if rtl else sum(ww for _, _, ww in boxes))
         left = total * ease_io(hp)
         polys = []
         for i, (y, items) in enumerate(sorted(rows.items())):
-            x0, x1 = items[0][0], items[-1][0] + items[-1][1]
+            x0 = min(x for x, _ in items)
+            x1 = max(x + ww for x, ww in items)
             span = x1 - x0
             if left <= 0:
                 break
             use = min(span, left)
             left -= span
-            polys.append(marker_poly(x0 - fs * 0.1, y + fs * 0.05, x0 + use + fs * 0.05, y + fs * 1.32,
+            x_start = x1 - use if rtl else x0
+            x_end = x1 if rtl else x0 + use
+            polys.append(marker_poly(x_start - fs * 0.1, y + fs * 0.05, x_end + fs * 0.05, y + fs * 1.32,
                                      f"{c.seed}q{i}"))
         sh = multiply_layer(sh, polys)
     sh.alpha_composite(txt)
@@ -522,17 +551,17 @@ def _number(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
         nb, vb = c.box, None
     nbw, nbh = nb[2] - nb[0], nb[3] - nb[1]
     full = f"{pre}{_fmt(val, dec, commas)}{inline}"
-    f = font("display", nbh * (0.52 if word_suf else 0.66))
+    f = font("display", nbh * (0.52 if word_suf else 0.66), full)
     limit = nbh * (0.36 if word_suf or label_ok(s) else 0.5)  # leave room for the unit and the label
     while (text_w(f, full) > nbw * 0.94 or cap(f) > limit) and f.size > 20:
-        f = font("display", f.size * 0.93)
+        f = font("display", f.size * 0.93, full)
     ch = cap(f)
     cnt = ease_out(prog(t, 0.15, 1.0))
     cur = val * cnt
     shown = f"{pre}{_fmt(cur if dec else math.floor(cur + 1e-9), dec, commas)}"
     label = str(s.get("detail") or "").strip()
     fl, ll = fit(label.split(), "serif", nbw * 0.92, ch * 0.9, 2, max(c.u * (0.048 if c.portrait else 0.036), ch * 0.2)) if label else (None, [])
-    fs = font("display", f.size * 0.34)
+    fs = font("display", f.size * 0.34, word_suf)
     chs = cap(fs)
     lp_ = cap(fl) * 1.85 if fl else 0
     gap = ch * 0.30
@@ -546,9 +575,11 @@ def _number(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     pop = back(prog(t, 0.0, 0.3))
     a = int(255 * min(1, pop * 1.5))
     yo = (1 - pop) * ch * 0.25
-    d.text((x + dx, y + dy + yo), shown, font=f, fill=INK + (a,), anchor="ls")
+    rtl = has_arabic(full)
+    draw_pil_text(d, (x + (text_w(f, shown) if rtl else 0) + dx, y + dy + yo), shown, font=f,
+                  fill=INK + (a,), anchor="rs" if rtl else "ls")
     if inline:
-        d.text((x + text_w(f, shown) + dx, y + dy + yo), inline, font=f, fill=RED + (a,), anchor="ls")
+        draw_pil_text(d, (x + text_w(f, shown) + dx, y + dy + yo), inline, font=f, fill=RED + (a,), anchor="ls")
     if not visual:  # red underline swipes under the figure
         up = ease_out(prog(t, 0.9, 0.35))
         if up > 0:
@@ -556,16 +587,19 @@ def _number(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
             rough_line(d, [(x, uy), (x + tw * up, uy - ch * 0.03)], max(4, ch * 0.06), RED + (255,), c.seed + "u", 1.0)
     if word_suf:
         p = prog(t, 0.5, 0.25)
-        s2 = word_suf.upper()
+        s2 = word_suf if has_arabic(word_suf) else word_suf.upper()
         y += gap + chs
-        d.text((nb[0] + (nbw - text_w(fs, s2)) / 2 + dx, y + dy), s2, font=fs, fill=RED + (int(255 * p),), anchor="ls")
+        tx = nb[0] + (nbw - text_w(fs, s2)) / 2
+        draw_pil_text(d, (tx + (text_w(fs, s2) if has_arabic(s2) else 0) + dx, y + dy), s2, font=fs,
+                      fill=RED + (int(255 * p),), anchor="rs" if has_arabic(s2) else "ls")
     if ll:
         p = prog(t, 0.7, 0.3)
         y += gap * 0.8 + cap(fl)
         for ln in ll:
             s2 = " ".join(ln)
-            d.text((nb[0] + (nbw - text_w(fl, s2)) / 2 + dx * 0.5, y + dy * 0.5), s2, font=fl,
-                   fill=MUTE + (int(255 * p),), anchor="ls")
+            tx = nb[0] + (nbw - text_w(fl, s2)) / 2
+            draw_pil_text(d, (tx + (text_w(fl, s2) if has_arabic(s2) else 0) + dx * 0.5, y + dy * 0.5), s2,
+                          font=fl, fill=MUTE + (int(255 * p),), anchor="rs" if has_arabic(s2) else "ls")
             y += lp_
     if visual == "grid":
         _dot_grid(d, vb, val * ease_out(prog(t, 0.25, 1.3)), fr, c.portrait)
@@ -760,8 +794,9 @@ def _map(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
         city = CITY_LL.get(re.sub(r"\s+", " ", str(s.get("place") or "").strip().lower()))
         lx, ly = proj(city[1], city[0]) if city else proj(*(ctry.get("lab") or (lon0, lat0)))
         lx, ly = lx / ss, ly / ss
-        name = str(s.get("text") or DISPLAY.get(ctry["n"], ctry["n"])).upper()[:26]
-        fl = font("display", c.u * (0.075 if not c.portrait else 0.062))
+        name = truncate_text(str(s.get("text") or DISPLAY.get(ctry["n"], ctry["n"])), 26)
+        name = name if has_arabic(name) else name.upper()
+        fl = font("display", c.u * (0.075 if not c.portrait else 0.062), name)
         tw = text_w(fl, name)
         pad = fl.size * 0.32
         bw_, bh_ = tw + pad * 2, fl.size * 1.35
@@ -784,7 +819,9 @@ def _map(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
             box = [tx + dx, ty + dy + (1 - sc) * bh_ * 0.4, tx + bw_ * sc + dx, ty + bh_ + dy]
             d2.rectangle(box, fill=INK + (255,))
             if sc > 0.85:
-                d2.text((tx + pad + dx, ty + bh_ / 2 + dy), name, font=fl, fill=SHEET + (255,), anchor="lm")
+                rtl = has_arabic(name)
+                draw_pil_text(d2, (tx + (bw_ - pad if rtl else pad) + dx, ty + bh_ / 2 + dy), name, font=fl,
+                              fill=SHEET + (255,), anchor="rm" if rtl else "lm")
         im.alpha_composite(lay)
     return im
 
@@ -796,7 +833,7 @@ def parse_items(items) -> list[tuple[str, str]]:
         s = str(it).strip()
         m = re.match(r"^\s*(\d{3,4}s?|(?:19|20)\d\d)\s*[:\-–—,]?\s*(.*)$", s)
         if m:
-            out.append((m.group(1), m.group(2).strip()[:40]))
+            out.append((m.group(1), truncate_text(m.group(2).strip(), 40)))
     out.sort(key=lambda x: int(re.sub(r"\D", "", x[0]) or 0))
     seen, uniq = set(), []
     for y, l in out:
@@ -813,18 +850,21 @@ def _timeline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     im = c.bg(fr)
     lay = Image.new("RGBA", im.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
-    title = str(s.get("text") or "").upper()[:40]
-    ft = font("display", c.u * (0.085 if not c.portrait else 0.08))
+    title = truncate_text(str(s.get("text") or ""), 40)
+    title = title if has_arabic(title) else title.upper()
+    ft = font("display", c.u * (0.085 if not c.portrait else 0.08), title)
     y0 = c.box[1]
     if title:
         dx, dy = jit(fr, "tt", 1.0)
         bar = ease_out(prog(t, 0, 0.3)) * c.u * 0.09
         d.rectangle([c.box[0], y0, c.box[0] + bar, y0 + c.u * 0.012], fill=RED + (255,))
-        d.text((c.box[0] + dx, y0 + c.u * 0.025 + dy), title, font=ft, fill=INK + (int(255 * prog(t, 0.05, 0.2)),))
+        rtl = has_arabic(title)
+        draw_pil_text(d, (c.box[2] + dx if rtl else c.box[0] + dx, y0 + c.u * 0.025 + dy), title,
+                      font=ft, fill=INK + (int(255 * prog(t, 0.05, 0.2)),), anchor="ra" if rtl else None)
         y0 += ft.size * 1.5
     n = len(items)
     fy = font("display", c.u * (0.11 if not c.portrait else 0.10))
-    fl = font("serif", c.u * (0.040 if not c.portrait else 0.044))
+    fl = font("serif", c.u * (0.040 if not c.portrait else 0.044), " ".join(lab for _, lab in items))
     lw = max(3, int(c.u * 0.006))
     lp = ease_io(prog(t, 0.25, 0.7 + 0.25 * n))
     if not c.portrait:
@@ -843,15 +883,15 @@ def _timeline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
                       width=max(2, lw // 2))
             a = int(255 * min(1, p))
             up = i % 2 == 0
-            d.text((x + dx, ly - c.u * 0.05 + dy if up else ly + c.u * 0.05 + dy), yr, font=fy, fill=INK + (a,),
-                   anchor="md" if up else "ma")
+            draw_pil_text(d, (x + dx, ly - c.u * 0.05 + dy if up else ly + c.u * 0.05 + dy), yr, font=fy,
+                          fill=INK + (a,), anchor="md" if up else "ma")
             lines = wrap(lab.split(), fl, gap * 0.92)[:2]
             yy = ly + c.u * 0.06 if up else ly + c.u * 0.06 + fy.size * 1.1
             if not up:
                 pass
             for ln in lines:
                 s2 = " ".join(ln)
-                d.text((x + dx * 0.5, yy + dy * 0.5), s2, font=fl, fill=MUTE + (a,), anchor="ma")
+                draw_pil_text(d, (x + dx * 0.5, yy + dy * 0.5), s2, font=fl, fill=MUTE + (a,), anchor="ma")
                 yy += fl.size * 1.4
     else:
         lx = c.box[0] + c.bw * 0.22
@@ -872,7 +912,10 @@ def _timeline(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
             lines = wrap(lab.split(), fl, c.box[2] - lx - c.u * 0.08)[:2]
             yy = y - fl.size * 0.7 * len(lines)
             for ln in lines:
-                d.text((lx + c.u * 0.06 + dx * 0.5, yy + dy * 0.5), " ".join(ln), font=fl, fill=MUTE + (a,))
+                s2 = " ".join(ln)
+                rtl = has_arabic(s2)
+                draw_pil_text(d, (c.box[2] - c.u * 0.06 + dx * 0.5 if rtl else lx + c.u * 0.06 + dx * 0.5,
+                                  yy + dy * 0.5), s2, font=fl, fill=MUTE + (a,), anchor="ra" if rtl else None)
                 yy += fl.size * 1.4
     im.alpha_composite(lay)
     return im
@@ -932,10 +975,11 @@ def _photo(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
     sd = shadow(card2.getchannel("A"), c.u * 0.014, 120)
     im.alpha_composite(sd, (x + int(c.u * 0.008), y + int(c.u * 0.016)))
     im.alpha_composite(card2, (x, y))
-    label = str(s.get("text") or "").upper().strip()[:30]
+    label = truncate_text(str(s.get("text") or "").strip(), 30)
+    label = label if has_arabic(label) else label.upper()
     lp = ease_out(prog(t, 0.45, 0.25))
     if label and lp > 0:
-        fl = font("display", c.u * (0.06 if not c.portrait else 0.055))
+        fl = font("display", c.u * (0.06 if not c.portrait else 0.055), label)
         pad = fl.size * 0.35
         bw_, bh_ = text_w(fl, label) + 2 * pad, fl.size * 1.32
         lx = max(c.box[0], x + card2.width * 0.06)
@@ -945,7 +989,9 @@ def _photo(c: Ctx, t: float, fr: int, s: dict) -> Image.Image:
         jx, jy = jit(fr, "lab", 1.2)
         d2.rectangle([lx + jx, ly + jy, lx + jx + bw_ * lp, ly + jy + bh_], fill=INK + (255,))
         if lp > 0.9:
-            d2.text((lx + pad + jx, ly + bh_ / 2 + jy), label, font=fl, fill=YELLOW + (255,), anchor="lm")
+            rtl = has_arabic(label)
+            draw_pil_text(d2, (lx + (bw_ - pad if rtl else pad) + jx, ly + bh_ / 2 + jy), label, font=fl,
+                          fill=YELLOW + (255,), anchor="rm" if rtl else "lm")
         im.alpha_composite(lay)
     return im
 

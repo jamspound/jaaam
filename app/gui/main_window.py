@@ -125,6 +125,9 @@ class SettingsTab(QScrollArea):
         f.addRow("", QLabel("Empty = a '<video>_OnDaGo' folder next to your raw video"))
         f.addRow("YouTube shape", cmb("youtube_format", [("Always 16:9 (vertical videos get blurred sides)", "landscape"),
                                                          ("Keep the recording's shape", "keep")]))
+        f.addRow("Pop-up theme", cmb("popup_theme", [("Black text on pale yellow box", "black_yellow"),
+                                                     ("Maroon text on pale yellow box", "maroon_yellow"),
+                                                     ("Dark red text on pale yellow box", "red_yellow")]))
         enc = ([("Auto (uses your Mac's hardware encoder)", "auto"), ("Apple VideoToolbox", "vt")]
                if sys.platform == "darwin" else
                [("Auto (uses your GPU if it can)", "auto"), ("NVIDIA NVENC", "nvenc"), ("AMD AMF (Radeon)", "amf"),

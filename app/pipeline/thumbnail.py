@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 from ..core.ffmpeg import extract_frame, iter_frames
 from ..core.paths import font_path
+from ..core.text import draw_text, has_arabic, pil_font, text_width
 from .face import FaceDetector
 
 PALETTES = [
@@ -123,7 +124,8 @@ def blurred_bg(frame: Image.Image, size) -> Image.Image:
 
 def draw_text_block(canvas: Image.Image, text: str, box: tuple[int, int, int, int], pal: dict, font_file: str) -> None:
     x0, y0, x1, y1 = box
-    words = text.upper().split()
+    rtl = has_arabic(text)
+    words = (text if rtl else text.upper()).split()
     if not words:
         return
     # split into up to 3 balanced lines
@@ -138,13 +140,13 @@ def draw_text_block(canvas: Image.Image, text: str, box: tuple[int, int, int, in
     size = 260
     fp = str(font_path(font_file))
     while size > 30:
-        font = ImageFont.truetype(fp, size)
-        widths = [draw.textbbox((0, 0), ln, font=font)[2] for ln in best]
+        font = pil_font(fp, size, text)
+        widths = [text_width(font, ln) + 2 * max(4, size // 14) for ln in best]
         line_h = int(size * 1.02)
         if max(widths) <= (x1 - x0) and line_h * len(best) <= (y1 - y0):
             break
         size -= 6
-    font = ImageFont.truetype(fp, size)
+    font = pil_font(fp, size, text)
     line_h = int(size * 1.02)
     total = line_h * len(best)
     y = y0 + ((y1 - y0) - total) // 2
@@ -152,8 +154,11 @@ def draw_text_block(canvas: Image.Image, text: str, box: tuple[int, int, int, in
     for i, ln in enumerate(best):
         color = pal["accent"] if (i == len(best) - 1 and len(best) > 1) else pal["text"]
         # hard drop shadow then outlined text
-        draw.text((x0 + stroke, y + stroke), ln, font=font, fill=(0, 0, 0), stroke_width=stroke, stroke_fill=(0, 0, 0))
-        draw.text((x0, y), ln, font=font, fill=color, stroke_width=stroke, stroke_fill=(0, 0, 0))
+        x = (x0 + x1) / 2 if rtl else x0
+        anchor = "mt" if rtl else None
+        draw_text(draw, (x + (0 if rtl else stroke), y + stroke), ln, font=font, fill=(0, 0, 0), anchor=anchor,
+                  stroke_width=stroke, stroke_fill=(0, 0, 0))
+        draw_text(draw, (x, y), ln, font=font, fill=color, anchor=anchor, stroke_width=stroke, stroke_fill=(0, 0, 0))
         y += line_h
 
 

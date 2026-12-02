@@ -11,6 +11,8 @@ huggingface_hub>=0.30
 opencv-python-headless>=4.10,<5
 numpy
 pillow>=10
+arabic-reshaper>=3.0
+python-bidi>=0.6.6
 rembg[cpu]>=2.0.60
 PySide6>=6.7
 requests

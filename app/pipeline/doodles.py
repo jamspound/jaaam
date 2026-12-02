@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from ..core.paths import CACHE, font_path
+from ..core.text import draw_text, has_arabic, pil_font, text_width
 from . import doodle_shapes as ds
 from .cuts import norm
 
@@ -170,14 +171,14 @@ def _draw_stroke(dr: ImageDraw.ImageDraw, pts: np.ndarray, upto: float, width: f
     dr.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=color)
 
 
-_FONT_CACHE: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+_FONT_CACHE: dict[tuple[str, int, bool], ImageFont.FreeTypeFont] = {}
 
 
-def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    k = (name, size)
+def _font(name: str, size: int, text: str = "") -> ImageFont.FreeTypeFont:
+    k = (name, size, has_arabic(text))
     if k not in _FONT_CACHE:
         try:
-            _FONT_CACHE[k] = ImageFont.truetype(str(font_path(name)), size)
+            _FONT_CACHE[k] = pil_font(font_path(name), size, text)
         except Exception:  # noqa: BLE001
             _FONT_CACHE[k] = ImageFont.load_default()
     return _FONT_CACHE[k]
@@ -288,17 +289,18 @@ class DoodleArt:
 
     def _wow_text(self, img: Image.Image, since: float, scale: float, rot: float, dy: float):
         word = self.ev.get("word") or "WOW"
+        rtl = has_arabic(word)
         k = min(1.0, max(0.0, since) / 0.22)
         pop = (0.5 + 0.5 * _ease_out_back(k)) * scale
         size = int(self.sy * 0.36 / max(1, len(word)) * 3.2 * pop)
         size = max(10, min(size, int(self.sy * 0.42 * pop)))
-        f = _font("Anton-Regular.ttf", size)
+        f = _font("ArefRuqaa-Bold.ttf" if rtl else "Anton-Regular.ttf", size, word)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        tw = d.textlength(word, font=f)
+        tw = text_width(f, word)
         cx, cy = img.size[0] / 2, img.size[1] / 2 + dy
-        d.text((cx - tw / 2, cy - size * 0.62), word, font=f, fill=(30, 18, 60, 255),
-               stroke_width=max(2, size // 14), stroke_fill=(255, 255, 255, 255))
+        draw_text(d, (cx if rtl else cx - tw / 2, cy - size * 0.62), word, font=f, fill=(30, 18, 60, 255),
+                  anchor="mt" if rtl else None, stroke_width=max(2, size // 14), stroke_fill=(255, 255, 255, 255))
         layer = layer.rotate(-rot - 6, center=(cx, cy), resample=Image.BICUBIC)
         img.alpha_composite(layer)
 
@@ -484,10 +486,11 @@ def callout_box(text: str, W: int, H: int) -> tuple[float, float, float, float]:
     call_size = int(W * (0.095 if portrait else 0.058))
     margin = int(H * (0.17 if portrait else 0.07))
     pad = max(6, int(call_size * 0.18))
-    f = _font("Anton-Regular.ttf", 100)
+    rtl = has_arabic(text)
+    f = _font("ArefRuqaa-Bold.ttf" if rtl else "Anton-Regular.ttf", 100, text)
     a, d = f.getmetrics()
     k = call_size / max(1, a + d)
-    tw = f.getlength(text.upper()) * k + len(text)
+    tw = text_width(f, text if rtl else text.upper()) * k + len(text)
     cx = W / 2
     return cx - tw / 2 - pad, margin - pad, cx + tw / 2 + pad, margin + call_size + pad
 

@@ -1,0 +1,8 @@
+[Anton / CTA=SUBSCRIBE]
+[Parsed_ass_1 @ 0xaaab09dba7e0] Using font provider fontconfig
+[Parsed_ass_1 @ 0xaaab09e1bd90] Using font provider fontconfig
+[Parsed_ass_1 @ 0xaaab09e1bd90] fontselect: (Anton, 400, 0) -> Anton-Regular, 0, Anton-Regular
+[Aref Ruqaa / Arabic popup]
+[Parsed_ass_1 @ 0xaaaab98a97e0] Using font provider fontconfig
+[Parsed_ass_1 @ 0xaaaab98323f0] Using font provider fontconfig
+[Parsed_ass_1 @ 0xaaaab98323f0] fontselect: (Aref Ruqaa, 700, 0) -> ArefRuqaa-Bold, 0, ArefRuqaa-Bold
