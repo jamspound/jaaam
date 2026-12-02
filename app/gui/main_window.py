@@ -135,6 +135,21 @@ class SettingsTab(QScrollArea):
         f.addRow("Video encoder", cmb("encoder", enc + [("CPU x264 (slowest)", "x264")]))
         lay.addWidget(g)
 
+        g = QGroupBox("Channel logo")
+        f = QFormLayout(g)
+        logo_row = QHBoxLayout()
+        logo_edit = line("logo_path", "Empty = logo off")
+        logo_btn = QPushButton("Browse")
+        logo_btn.clicked.connect(lambda: (lambda p: p and logo_edit.setText(p))(
+            QFileDialog.getOpenFileName(self, "Choose channel logo", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")[0]))
+        logo_row.addWidget(logo_edit)
+        logo_row.addWidget(logo_btn)
+        f.addRow("Logo file", logo_row)
+        f.addRow("Logo width (%)", num("logo_size_pct", 3, 20, 1, 0))
+        f.addRow("Logo opacity (%)", num("logo_opacity", 0, 100, 5, 0))
+        f.addRow("Logo margin (%)", num("logo_margin_pct", 2, 20, 1, 0))
+        lay.addWidget(g)
+
         g = QGroupBox("AI models")
         f = QFormLayout(g)
         f.addRow("Editor LLM (Ollama tag)", line("llm_model"))

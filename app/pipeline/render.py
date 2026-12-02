@@ -672,6 +672,28 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
     if ass_file:
         g.append(f"{cur}ass={ass_file}:fontsdir=fonts[vc]")
         cur = "[vc]"
+    # ---- optional channel logo: one overlay in the same final filter graph
+    logo = Path(str(cfg.get("logo_path", "")).strip()) if cfg.get("logo_path") else None
+    if logo:
+        try:
+            from PIL import Image
+            with Image.open(logo) as im:
+                if im.width < 2 or im.height < 2:
+                    raise ValueError("empty image")
+            size_pct = max(3.0, min(20.0, float(cfg.get("logo_size_pct", 8))))
+            opacity = max(0.0, min(100.0, float(cfg.get("logo_opacity", 100)))) / 100.0
+            margin_pct = max(4.0 if vertical else 2.0, min(20.0, float(cfg.get("logo_margin_pct", 2))))
+            inputs += ["-loop", "1", "-framerate", f"{fps:.3f}", "-t", f"{dur:.3f}", "-i", str(logo)]
+            li = idx
+            idx += 1
+            lw = max(2, int(W * size_pct / 100))
+            margin = int(W * margin_pct / 100)
+            g.append(f"[{li}:v]format=rgba,scale={lw}:-2:force_original_aspect_ratio=decrease:flags=lanczos,"
+                     f"colorchannelmixer=aa={opacity:.3f}[logo]")
+            g.append(f"{cur}[logo]overlay=x=W-w-{margin}:y={margin}:eof_action=repeat:shortest=0[withlogo]")
+            cur = "[withlogo]"
+        except Exception as e:  # noqa: BLE001
+            log(f"Channel logo skipped (missing/unreadable/invalid file): {logo} ({e})")
     g.append(f"{cur}format=yuv420p[vout]")
     # ---- audio
     music = pick_music(cfg.get("music_folder", "")) if cfg.get("music") else None
