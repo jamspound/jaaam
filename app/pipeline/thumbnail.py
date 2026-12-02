@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 from ..core.ffmpeg import extract_frame, iter_frames
 from ..core.paths import font_path
-from ..core.text import draw_text, has_arabic, pil_font, text_width
+from ..core.text import HAS_RAQM, draw_text, has_arabic, pil_font, text_width
 from .face import FaceDetector
 
 PALETTES = [
@@ -122,6 +122,13 @@ def blurred_bg(frame: Image.Image, size) -> Image.Image:
     return ImageEnhance.Color(bg).enhance(1.5)
 
 
+def _thumbnail_font(default_file: str, size: int, text: str) -> ImageFont.FreeTypeFont:
+    if has_arabic(text):
+        kwargs = {"layout_engine": ImageFont.Layout.RAQM} if HAS_RAQM else {}
+        return ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), max(8, int(size)), **kwargs)
+    return pil_font(default_file, size, text)
+
+
 def draw_text_block(canvas: Image.Image, text: str, box: tuple[int, int, int, int], pal: dict, font_file: str) -> None:
     x0, y0, x1, y1 = box
     rtl = has_arabic(text)
@@ -140,13 +147,13 @@ def draw_text_block(canvas: Image.Image, text: str, box: tuple[int, int, int, in
     size = 260
     fp = str(font_path(font_file))
     while size > 30:
-        font = pil_font(fp, size, text)
+        font = _thumbnail_font(fp, size, text)
         widths = [text_width(font, ln) + 2 * max(4, size // 14) for ln in best]
         line_h = int(size * 1.02)
         if max(widths) <= (x1 - x0) and line_h * len(best) <= (y1 - y0):
             break
         size -= 6
-    font = pil_font(fp, size, text)
+    font = _thumbnail_font(fp, size, text)
     line_h = int(size * 1.02)
     total = line_h * len(best)
     y = y0 + ((y1 - y0) - total) // 2
