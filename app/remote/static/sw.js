@@ -1,6 +1,7 @@
 // Caches only the app shell so the phone app opens instantly. API calls and videos always go to the laptop.
-const SHELL = "ondago-shell-v2.3.0";
-const FILES = ["/", "/static/app.css", "/static/app.js", "/static/icon-192.png", "/manifest.webmanifest"];
+const SHELL = "ondago-shell-v2.3.0-logo";
+const FILES = ["/", "/static/app.css", "/static/app.js", "/static/favicon.png", "/static/icon-192.png",
+  "/static/icon-512.png", "/static/icon-maskable.png", "/static/apple-touch-icon.png", "/manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL).map(k => caches.delete(k)))));

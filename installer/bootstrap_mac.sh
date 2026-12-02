@@ -181,13 +181,16 @@ exec "$PY" -m app.main "\$@"
 EOF
 chmod +x "$APPDIR/Contents/MacOS/OnDaGo"
 ICON_SRC="$ROOT/app/remote/static/icon-512.png"
-if [ -f "$ICON_SRC" ] && command -v iconutil >/dev/null; then
+ICON_ICNS="$ROOT/app/gui/icon.icns"
+if [ -f "$ICON_ICNS" ]; then
+  cp "$ICON_ICNS" "$APPDIR/Contents/Resources/jamrig_JM.icns"
+elif [ -f "$ICON_SRC" ] && command -v iconutil >/dev/null; then
   SET="$TOOLS/OnDaGo.iconset"; rm -rf "$SET"; mkdir -p "$SET"
   for s in 16 32 128 256 512; do
     sips -z $s $s "$ICON_SRC" --out "$SET/icon_${s}x${s}.png" >/dev/null 2>&1
     d=$((s * 2)); sips -z $d $d "$ICON_SRC" --out "$SET/icon_${s}x${s}@2x.png" >/dev/null 2>&1
   done
-  iconutil -c icns "$SET" -o "$APPDIR/Contents/Resources/OnDaGo.icns" 2>/dev/null || true
+  iconutil -c icns "$SET" -o "$APPDIR/Contents/Resources/jamrig_JM.icns" 2>/dev/null || true
   rm -rf "$SET"
 fi
 cat > "$APPDIR/Contents/Info.plist" <<EOF
@@ -198,7 +201,7 @@ cat > "$APPDIR/Contents/Info.plist" <<EOF
   <key>CFBundleDisplayName</key><string>jamrig_JM</string>
   <key>CFBundleIdentifier</key><string>com.ondago.editor</string>
   <key>CFBundleExecutable</key><string>OnDaGo</string>
-  <key>CFBundleIconFile</key><string>OnDaGo</string>
+  <key>CFBundleIconFile</key><string>jamrig_JM</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>NSHighResolutionCapable</key><true/>
