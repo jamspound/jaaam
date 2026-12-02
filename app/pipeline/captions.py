@@ -57,6 +57,11 @@ def _popup_text(text: str, limit: int) -> tuple[str, bool]:
     if not rtl:
         return esc(raw.upper())[:limit], False
     words = truncate_text(raw, limit).split()
+    try:
+        font = ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), 64)
+        measure = font.getlength
+    except Exception:
+        measure = len
     lines: list[str] = []
     current = ""
     for word in words:
@@ -67,7 +72,35 @@ def _popup_text(text: str, limit: int) -> tuple[str, bool]:
             current = f"{current} {word}".strip()
     if current:
         lines.append(current)
+    if len(lines) > 1 and len(words) >= 4:
+        # Balance by measured width and require at least two words per line.
+        choices = range(2, len(words) - 1)
+        split = min(choices, key=lambda i: abs(measure(" ".join(words[:i])) - measure(" ".join(words[i:]))))
+        lines = [" ".join(words[:split]), " ".join(words[split:])]
+    elif len(lines) > 2:
+        split = (len(words) + 1) // 2
+        lines = [" ".join(words[:split]), " ".join(words[split:])]
     return r"\N".join(esc(line) for line in lines), True
+
+
+def _popup_box(text: str, font_size: int, align: int, x: int, y: int) -> str:
+    """Draw one clean rectangle below an Arabic popup instead of per-glyph boxes."""
+    raw_lines = [line for line in text.split(r"\N") if line]
+    try:
+        font = ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), max(8, int(font_size)))
+        width = max((font.getlength(line) for line in raw_lines), default=font_size)
+        ascent, descent = font.getmetrics()
+        height = max(font_size, ascent + descent) * max(1, len(raw_lines))
+    except Exception:
+        width, height = max(font_size, len(text) * font_size * .55), font_size * max(1, len(raw_lines))
+    pad = max(14, int(font_size * 0.24))
+    ww, hh = int(width + pad * 2), int(height + pad * 2)
+    ox = int(x - ww / 2)
+    oy = int(y if align == 8 else (y - hh if align == 2 else y - hh / 2))
+    path = f"m {ox} {oy} l {ox + ww} {oy} l {ox + ww} {oy + hh} l {ox} {oy + hh}"
+    # Drawing coordinates are absolute; using negative coordinates with \pos makes
+    # libass apply alignment twice and produces the old top-left/jagged artifact.
+    return f"{{\\an7\\p1}}{path}{{\\p0}}"
 
 
 def font_family(file: str) -> tuple[str, bool]:
@@ -138,10 +171,11 @@ Style: Callout,{cfam},{call_size},&H00FFFFFF,&H000000FF,&H00242DFF,&H00000000,0,
 Style: CTA,{cfam},{int(call_size * 0.95)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(8, int(call_size * 0.25))},0,2,40,40,{int(H * (0.42 if portrait else 0.30))},1
 Style: Card,{cfam},{int(W * (0.14 if portrait else 0.11))},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,2,0,1,{max(4, int(W * 0.006))},{max(4, int(W * 0.006))},5,{int(W * 0.08)},{int(W * 0.08)},0,1
 Style: Hook,{cfam},{int(call_size * 0.9)},&H00000000,&H000000FF,&H0000E5FF,&H00000000,0,0,0,0,100,100,1,0,3,{max(6, int(call_size * 0.2))},0,8,40,40,{call_margin},1
-    Style: CalloutAR,{afam},{call_size},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
-    Style: CTAAR,{afam},{int(call_size * 0.95)},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,2,{int(W * 0.035)},{int(W * 0.035)},{int(H * (0.42 if portrait else 0.30))},1
-    Style: CardAR,{afam},{int(W * (0.14 if portrait else 0.11))},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(W * 0.02))},0,5,{int(W * 0.035)},{int(W * 0.035)},0,1
-    Style: HookAR,{afam},{int(call_size * 0.9)},{popup_color},{popup_color},{POPUP_BOX},&H00000000,-1,0,0,0,100,100,0,0,3,{max(12, int(call_size * 0.22))},0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
+    Style: PopupBox,Arial,1,{POPUP_BOX},&H00000000,{POPUP_BOX},&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+    Style: CalloutAR,{afam},{call_size},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
+    Style: CTAAR,{afam},{int(call_size * 0.95)},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,2,{int(W * 0.035)},{int(W * 0.035)},{int(H * (0.42 if portrait else 0.30))},1
+    Style: CardAR,{afam},{int(W * (0.14 if portrait else 0.11))},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{int(W * 0.035)},{int(W * 0.035)},0,1
+    Style: HookAR,{afam},{int(call_size * 0.9)},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -184,25 +218,36 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 ev.append(f"Dialogue: 0,{ts(s)},{ts(e)},Cap,,0,0,0,,{where}{lead}{' '.join(parts)}")
     for c in callouts:
         txt, rtl = _popup_text(c["text"], 40)
+        if rtl:
+            ev.append(f"Dialogue: 0,{ts(c['s'])},{ts(c['e'])},PopupBox,,0,0,0,,{_popup_box(txt, call_size, 8, W // 2, call_margin)}")
         ev.append(f"Dialogue: 1,{ts(c['s'])},{ts(c['e'])},{'CalloutAR' if rtl else 'Callout'},,0,0,0,,"
-                  f"{{\\fscx30\\fscy30\\frz-3\\t(0,140,\\fscx112\\fscy112)\\t(140,230,\\fscx100\\fscy100)\\fad(0,180)}}{txt}")
+                  f"{{\\fsp0\\fscx30\\fscy30\\frz-3\\t(0,140,\\fscx112\\fscy112)\\t(140,230,\\fscx100\\fscy100)\\fad(0,180)}}{txt}")
     if hook:
         hook_text, hook_rtl = _popup_text(hook, 48)
+        if hook_rtl:
+            ev.append(f"Dialogue: 0,{ts(0)},{ts(2.6)},PopupBox,,0,0,0,,{_popup_box(hook_text, int(call_size * .9), 8, W // 2, call_margin)}")
         ev.append(f"Dialogue: 2,{ts(0)},{ts(2.6)},{'HookAR' if hook_rtl else 'Hook'},,0,0,0,,"
-                  f"{{\\fscx40\\fscy40\\t(0,160,\\fscx105\\fscy105)\\t(160,260,\\fscx100\\fscy100)\\fad(0,200)}}"
+                  f"{{\\fsp0\\fscx40\\fscy40\\t(0,160,\\fscx105\\fscy105)\\t(160,260,\\fscx100\\fscy100)\\fad(0,200)}}"
                   f"{hook_text}")
     for c in cards or []:
         st_ms = int((c["e"] - c["s"]) * 1000)
         where = f"\\pos({c['pos'][0]},{c['pos'][1]})\\fs{c['size']}" if c.get("pos") else ""
         card_text, card_rtl = _popup_text(c["text"], 32)
+        if card_rtl:
+            cx, cy = c.get("pos", (W // 2, H // 2))
+            ev.append(f"Dialogue: 0,{ts(c['s'] + .12)},{ts(c['e'] - .05)},PopupBox,,0,0,0,,{_popup_box(card_text, int(c['size']), 5, int(cx), int(cy))}")
         ev.append(f"Dialogue: 4,{ts(c['s'] + 0.12)},{ts(c['e'] - 0.05)},{'CardAR' if card_rtl else 'Card'},,0,0,0,,"
                   f"{{{where}\\fscx40\\fscy40\\t(0,170,\\fscx108\\fscy108)\\t(170,280,\\fscx100\\fscy100)"
-                  f"\\t(280,{max(300, st_ms)},\\fscx106\\fscy106)\\fad(0,120)}}{card_text}")
+                  f"\\fsp0\\t(280,{max(300, st_ms)},\\fscx106\\fscy106)\\fad(0,120)}}{card_text}")
     if cta and duration > 4:
         t0 = max(0.0, duration - 2.4)
         cta_text, cta_rtl = _popup_text(cta, 40)
+        if cta_rtl:
+            cta_size = int(call_size * .95)
+            cta_y = H - int(H * (0.42 if portrait else 0.30))
+            ev.append(f"Dialogue: 0,{ts(t0)},{ts(duration)},PopupBox,,0,0,0,,{_popup_box(cta_text, cta_size, 2, W // 2, cta_y)}")
         ev.append(f"Dialogue: 3,{ts(t0)},{ts(duration)},{'CTAAR' if cta_rtl else 'CTA'},,0,0,0,,"
-                  f"{{\\fscx20\\fscy20\\t(0,180,\\fscx112\\fscy112)\\t(180,300,\\fscx100\\fscy100)"
+                  f"{{\\fsp0\\fscx20\\fscy20\\t(0,180,\\fscx112\\fscy112)\\t(180,300,\\fscx100\\fscy100)"
                   f"\\t(900,1100,\\frz-4)\\t(1100,1300,\\frz4)\\t(1300,1450,\\frz0)}}{cta_text}")
     return head + "\n".join(ev) + "\n"
 
