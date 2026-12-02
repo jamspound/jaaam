@@ -130,15 +130,15 @@ def crop_expr(p: dict, sw: int, sh: int) -> str:
     y = min(max(0, p["cy"] * sh - ch / 2), sh - ch)
     return f"crop={cw}:{ch}:{int(x)}:{int(y)},"
 
-def punch_crop_expr(p: dict, sw: int, sh: int) -> str:
+def punch_crop_expr(p: dict, sw: int, sh: int, fps: float) -> str:
     """Ease into an emphasis crop over 0.25s, then hold it; no added duration."""
     z = float(p.get("z", 1.0))
     if z <= 1.001:
         return ""
-    k = f"(1+({z:.4f}-1)*min(t/0.25\,1))"
-    x = f"({p.get('cx', 0.5):.4f}*iw-ow/2)"
-    y = f"({p.get('cy', 0.4):.4f}*ih-oh/2)"
-    return f"crop=w='trunc(iw/{k}/2)*2':h='trunc(ih/{k}/2)*2':x='{x}':y='{y}',"
+    k = f"(1+({z:.4f}-1)*min(on/{fps * 0.25:.4f}\\,1))"
+    x = f"({p.get('cx', 0.5):.4f}*iw-iw/zoom/2)"
+    y = f"({p.get('cy', 0.4):.4f}*ih-ih/zoom/2)"
+    return f"zoompan=z='{k}':x='{x}':y='{y}':d=1:s={sw}x{sh}:fps={fps:.6f},"
 
 
 def render_base(src: Path, info: dict, pieces: list[dict], job_dir: Path, cfg: dict, on_progress: Progress,
@@ -164,7 +164,7 @@ def render_base(src: Path, info: dict, pieces: list[dict], job_dir: Path, cfg: d
             amt = min(0.07, 0.018 * dur)  # ~2% per second, max 7%
             push = (f",scale=w='trunc({W}*(1+{amt:.4f}*t/{dur:.4f})/2)*2':h=-2:eval=frame:flags=bicubic,"
                     f"crop={W}:{H}")
-        crop = punch_crop_expr(p, info["width"], info["height"]) if cfg.get("punch_in", False) and p.get("emph") else crop_expr(p, info["width"], info["height"])
+        crop = punch_crop_expr(p, info["width"], info["height"], fps) if cfg.get("punch_in", False) and p.get("emph") else crop_expr(p, info["width"], info["height"])
         vf = f"{ffmpeg.hdr_to_sdr(info)}{ffmpeg.rot_prefix(info.get('rotate', 0))}" \
              f"{crop}" \
              f"scale={W}:{H}:force_original_aspect_ratio=increase," \
@@ -454,7 +454,8 @@ def render_final(job_dir: Path, base: Path, base_info: dict, out: Path, *, verti
             log(f"RGB glitch skipped: {e}")
     if cfg.get("film_glow", False):
         try:
-            g.append(f"{cur}split=2[glowbase][glowblur];[glowblur]gblur=sigma=7[glowsoft];"
+            g.append(f"{cur}split=2[glowbase][glowblur];[glowblur]scale={W // 8}:{H // 8}:flags=fast_bilinear,"
+                     f"gblur=sigma=1:steps=1,scale={W}:{H}:flags=fast_bilinear[glowsoft];"
                      f"[glowbase][glowsoft]blend=all_mode=screen:all_opacity=0.10,vignette=PI/5[glow]")
             cur = "[glow]"
         except Exception as e:  # defensive: an optional accent must not stop a render
