@@ -1,8 +1,8 @@
-# OnDaGo Editor
+# jamrig_JM
 
 **Offline AI video editor for YouTube & Instagram Reels. Raw recording in, finished edit out, on your own GPU.**
 
-OnDaGo Editor is a one-click desktop app for **Windows and macOS** (Apple Silicon M1/M2/M3/M4 and Intel Macs). It cuts silences, filler words and retakes, adds animated captions (English or **Hinglish**), B-roll, **hand-drawn animated doodles**, zooms, sound effects, thumbnails, titles and descriptions. It exports a 16:9 YouTube video and a 9:16 Reel, and can upload both. All the AI runs **locally on your own computer** (NVIDIA GPU on Windows, Apple Silicon on Mac). It's free, with no subscriptions and no cloud processing.
+jamrig_JM is a one-click desktop app for **Windows and macOS** (Apple Silicon M1/M2/M3/M4 and Intel Macs). It cuts silences, filler words and retakes, adds animated captions (English or **Hinglish**), B-roll, **hand-drawn animated doodles**, zooms, sound effects, thumbnails, titles and descriptions. It exports a 16:9 YouTube video and a 9:16 Reel, and can upload both. All the AI runs **locally on your own computer** (NVIDIA GPU on Windows, Apple Silicon on Mac). It's free, with no subscriptions and no cloud processing.
 
 **New in v2.3:** turn a long video or a **game stream into ready-to-post clips** (same resolution, plus 9:16 Reels), cut **unfinished sentences**, join **several clips** into one edit, switch **captions on/off** after the edit, and **copyright-safe B-roll videos** with no key needed.
 
@@ -144,7 +144,7 @@ The installer detects your GPU and picks the right PyTorch build automatically: 
    powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\bootstrap.ps1
    ```
    Leave the window alone while it runs. Clicking inside a PowerShell window pauses it; press **Esc** to resume.
-5. **Launch** from the **OnDaGo Editor** desktop shortcut, or `run.bat`.
+5. **Launch** from the **jamrig_JM** desktop shortcut, or `run.bat`.
 
 Everything installs **inside the folder**. You don't need admin rights, a system Python, or a system-wide Ollama. Re-running `install.bat` is safe: it resumes or repairs and skips what's already done. To uninstall, delete the folder.
 
@@ -184,8 +184,8 @@ Needs **macOS 12 Monterey or newer** and about **25 GB** free space. 16 GB memor
    bash install.command
    ```
    (Double-clicking `install.command` also works. If macOS says it's from an unidentified developer, right-click it → **Open** → **Open**.)
-3. **Launch** *OnDaGo Editor* from your Desktop, Launchpad or `~/Applications`, or run `bash run.command`.
-4. The first time the phone app is turned on, macOS asks whether OnDaGo may accept incoming connections: click **Allow**.
+3. **Launch** *jamrig_JM* from your Desktop, Launchpad or `~/Applications`, or run `bash run.command`.
+4. The first time the phone app is turned on, macOS asks whether jamrig_JM may accept incoming connections: click **Allow**.
 
 | | Apple Silicon (M1, M2, M3, M4…) | Intel Mac |
 |---|---|---|
@@ -224,9 +224,9 @@ Test with a 1–2 minute clip first. The first run loads every model cold, so it
    - **Public link (any browser):** *Public link → Quick* gives a free `https://….trycloudflare.com` link with no account; it changes when the app restarts. *My own address* uses a Cloudflare tunnel token for a fixed `https://edit.yourdomain.com`. Both are protected by your password.
 4. **Add to Home Screen:** iPhone Safari → Share → *Add to Home Screen*; Android Chrome → ⋮ → *Install app*.
 5. **Notifications (optional):** install the free [ntfy](https://ntfy.sh) app, tap **Make one** on the laptop to create a secret topic, subscribe to it on the phone, then **Send test**. You'll get pinged when an edit is ready, needs B-roll, or the public link changes.
-6. **Keep it reachable:** tick *Start OnDaGo in the background when I log in*. Keep the laptop plugged in; to work with the lid closed set *Control Panel → Power Options → Choose what closing the lid does → Plugged in: Do nothing*.
+6. **Keep it reachable:** tick *Start jamrig_JM in the background when I log in*. Keep the laptop plugged in; to work with the lid closed set *Control Panel → Power Options → Choose what closing the lid does → Plugged in: Do nothing*.
 
-**At home it's automatic:** when the phone and laptop share a Wi-Fi/router, the app talks to the laptop directly. The header shows **⚡ Wi-Fi**, uploads use bigger chunks and videos play in full quality. Away from home it falls back to Tailscale or the public link by itself. With Tailscale, traffic between devices on the same network is also direct (it never goes out to the internet). If the switch doesn't happen, check that Windows Firewall allows OnDaGo on Private networks and that the phone isn't on a "guest" Wi-Fi (those block devices from seeing each other).
+**At home it's automatic:** when the phone and laptop share a Wi-Fi/router, the app talks to the laptop directly. The header shows **⚡ Wi-Fi**, uploads use bigger chunks and videos play in full quality. Away from home it falls back to Tailscale or the public link by itself. With Tailscale, traffic between devices on the same network is also direct (it never goes out to the internet). If the switch doesn't happen, check that Windows Firewall allows jamrig_JM on Private networks and that the phone isn't on a "guest" Wi-Fi (those block devices from seeing each other).
 
 Videos uploaded from the phone are exported to `Videos\OnDaGo\` on the laptop (or your Output folder). YouTube must be connected once on the laptop before you can publish from the phone.
 
@@ -278,7 +278,7 @@ Only one large model sits in VRAM at a time; each is unloaded before the next lo
 | Phone can't connect on Wi-Fi | Phone and laptop on the same network? Allow *pythonw.exe* in Windows Defender Firewall (Private networks), or use Tailscale HTTPS / the public link, which don't need a firewall rule |
 | Phone can't connect on mobile data | Use Tailscale (both devices logged in and connected) or a public link |
 | Public link changed | Quick links change on every restart. Turn on ntfy notifications to receive the new one, or use *My own address* |
-| "Port already in use" | OnDaGo is already running (check the tray), or change the port in Phone & remote |
+| "Port already in use" | jamrig_JM is already running (check the tray), or change the port in Phone & remote |
 
 ---
 
@@ -297,7 +297,7 @@ tools/  models/  data/     created by the installer (not in git)
 
 ## Credits & licences
 
-OnDaGo Editor's own code is released under the MIT License (see `LICENSE`). The installer downloads these third-party tools and models from their original sources, each under its own licence. Check each one before commercial use:
+jamrig_JM's own code is released under the MIT License (see `LICENSE`). Based on OnDaGo Editor by zzzaib (MIT License). The installer downloads these third-party tools and models from their original sources, each under its own licence. Check each one before commercial use:
 
 - [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) via [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2)
 - [Oriserve Whisper-Hindi2Hinglish-Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex) (Apache-2.0)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# OnDaGo Editor - one-click installer for macOS (Apple Silicon M1/M2/M3/M4... and Intel Macs)
+# jamrig_JM - one-click installer for macOS (Apple Silicon M1/M2/M3/M4... and Intel Macs)
 # Installs everything INSIDE this folder: uv, Python 3.11, venv, PyTorch, FFmpeg, Ollama, all models.
 # Safe to re-run: finished steps are skipped. No admin password needed.
 #
@@ -37,7 +37,7 @@ fetch() {  # fetch URL DEST  (resumable, retried)
   return 1
 }
 
-printf "\033[35mOnDaGo Editor installer (macOS)\033[0m\n"
+printf "\033[35mjamrig_JM installer (macOS)\033[0m\n"
 echo "Install folder: $ROOT"
 case "$ROOT" in *" "*) warn "The folder path contains a space. That is fine on macOS, but if anything fails, move the folder to e.g. ~/OnDaGo and re-run." ;; esac
 
@@ -171,8 +171,8 @@ export HF_HUB_DISABLE_SYMLINKS_WARNING=1
 "$PY" installer/setup_models.py --lite --llm "$LLM" || die "Model setup reported a critical failure (see above)."
 
 # ------------------------------------------------------------------ app launcher
-say "Creating the OnDaGo Editor app"
-APPDIR="$HOME/Applications/OnDaGo Editor.app"
+say "Creating the jamrig_JM app"
+APPDIR="$HOME/Applications/jamrig_JM.app"
 mkdir -p "$APPDIR/Contents/MacOS" "$APPDIR/Contents/Resources"
 cat > "$APPDIR/Contents/MacOS/OnDaGo" <<EOF
 #!/bin/bash
@@ -194,8 +194,8 @@ cat > "$APPDIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>OnDaGo Editor</string>
-  <key>CFBundleDisplayName</key><string>OnDaGo Editor</string>
+  <key>CFBundleName</key><string>jamrig_JM</string>
+  <key>CFBundleDisplayName</key><string>jamrig_JM</string>
   <key>CFBundleIdentifier</key><string>com.ondago.editor</string>
   <key>CFBundleExecutable</key><string>OnDaGo</string>
   <key>CFBundleIconFile</key><string>OnDaGo</string>
@@ -206,8 +206,8 @@ cat > "$APPDIR/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 touch "$APPDIR"
-ln -sfn "$APPDIR" "$HOME/Desktop/OnDaGo Editor" 2>/dev/null || true
-ok "App: ~/Applications/OnDaGo Editor.app (also on your Desktop and in Launchpad)"
+ln -sfn "$APPDIR" "$HOME/Desktop/jamrig_JM" 2>/dev/null || true
+ok "App: ~/Applications/jamrig_JM.app (also on your Desktop and in Launchpad)"
 
 echo ""
-printf "\033[32mInstall complete! Open \"OnDaGo Editor\" from your Desktop, Launchpad or ~/Applications (or run.command).\033[0m\n"
+printf "\033[32mInstall complete! Open \"jamrig_JM\" from your Desktop, Launchpad or ~/Applications (or run.command).\033[0m\n"

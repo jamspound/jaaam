@@ -286,7 +286,7 @@ def _flux_row(m: dict) -> dict:
     ok, why = gpu.ai_images_ok()
     if not ok:
         if m["apple_silicon"] or IS_MAC:
-            note = ("Not available on Mac: OnDaGo runs this model in 4-bit on NVIDIA cards (bitsandbytes), which "
+            note = ("Not available on Mac: jamrig_JM runs this model in 4-bit on NVIDIA cards (bitsandbytes), which "
                     "has no Mac version yet.")
         elif m["vendor"] in ("amd", "intel"):
             note = "Needs an NVIDIA RTX graphics card. AMD and Intel GPUs can't run this model here yet."
@@ -349,7 +349,7 @@ def _verdict(m: dict, rows: list[dict]) -> tuple[str, str]:
     by = {r["id"]: r for r in rows}
     gpu = ", ".join(m["gpus"][:2]) or ("Apple chip" if IS_MAC else "no graphics card found")
     if m["rosetta"]:
-        return ("OnDaGo is running through Rosetta (Intel mode) on an Apple-Silicon Mac - everything is much "
+        return ("jamrig_JM is running through Rosetta (Intel mode) on an Apple-Silicon Mac - everything is much "
                 "slower. Re-run install.command so it installs the Apple-Silicon version."), "basic"
     off = [r["title"] for r in rows if r["status"] == "off"]
     slow = [r["title"] for r in rows if r["status"] == "slow"]

@@ -55,7 +55,7 @@ def lan_ips() -> list[str]:
 
 
 # ------------------------------------------------------------ Windows Firewall / network type
-FW_RULE = "OnDaGo phone app"
+FW_RULE = "jamrig_JM phone app"
 
 
 def _ps(script: str, timeout: float = 15) -> tuple[int, str]:
@@ -84,7 +84,7 @@ def lan_status(port: int) -> dict:
 
 
 def allow_lan(port: int, make_private: list[str] | None = None) -> tuple[bool, str]:
-    """Opens ONE Windows admin prompt that lets phones on your home Wi-Fi reach OnDaGo:
+    """Opens ONE Windows admin prompt that lets phones on your home Wi-Fi reach jamrig_JM:
     an inbound rule for this port on Private networks, and (if you agreed) marks your home Wi-Fi as Private."""
     if not IS_WIN:
         return False, "Only on Windows"
@@ -301,7 +301,7 @@ class MacActivity:
                 self._setup()
             f = self._f
             reason = f["msg_str"](f["cls"](b"NSString"), f["sel"](b"stringWithUTF8String:"),
-                                  b"OnDaGo phone app is serving your phone")
+                                  b"jamrig_JM phone app is serving your phone")
             opts = (self.USER_INITIATED if keep_awake else self.ALLOW_IDLE_SLEEP) | self.LATENCY_CRITICAL
             tok = f["msg_act"](self._pinfo, f["sel"](b"beginActivityWithOptions:reason:"), opts, reason)
             if tok:
@@ -334,7 +334,7 @@ class KeepAwake:
 
     def start(self):
         if IS_MAC:
-            # macOS: `caffeinate -i` keeps the Mac awake (lid open / on power) for as long as OnDaGo runs
+            # macOS: `caffeinate -i` keeps the Mac awake (lid open / on power) for as long as jamrig_JM runs
             if self._caf is None or self._caf.poll() is not None:
                 try:
                     self._caf = subprocess.Popen(["caffeinate", "-i", "-s", "-w", str(os.getpid())])
@@ -364,7 +364,7 @@ class KeepAwake:
 # ------------------------------------------------------------ autostart
 def _startup_lnk() -> Path:
     return Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / \
-        "OnDaGo Editor (background).lnk"
+        "jamrig_JM Editor (background).lnk"
 
 
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "com.ondago.editor.plist"
@@ -393,7 +393,7 @@ def _mac_autostart(on: bool) -> tuple[bool, str]:
 
 
 def set_autostart(on: bool) -> tuple[bool, str]:
-    """Start OnDaGo hidden in the tray / menu bar when you log in (so the phone app is always reachable)."""
+    """Start jamrig_JM hidden in the tray / menu bar when you log in (so the phone app is always reachable)."""
     if IS_MAC:
         return _mac_autostart(on)
     if not IS_WIN:

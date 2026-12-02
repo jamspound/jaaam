@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title OnDaGo Editor - Installer
+title jamrig_JM - Installer
 echo.
-echo  OnDaGo Editor installer
+echo  jamrig_JM installer
 echo  Downloads Python, PyTorch, FFmpeg, Ollama and all AI models into this folder.
 echo  First install is about 30-45 GB and can take a while. Re-running is safe.
 echo.
@@ -17,6 +17,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-choice /c YN /m "Launch OnDaGo Editor now"
+choice /c YN /m "Launch jamrig_JM now"
 if errorlevel 2 exit /b 0
 start "" "%~dp0.venv\Scripts\pythonw.exe" -m app.main

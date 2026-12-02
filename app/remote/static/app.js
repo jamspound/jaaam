@@ -1,4 +1,4 @@
-/* OnDaGo phone app - talks to the OnDaGo Editor running on your laptop. No build step, no trackers. */
+/* jamrig_JM phone app - talks to jamrig_JM running on your laptop. No build step, no trackers. */
 "use strict";
 
 // ------------------------------------------------------------------ tiny helpers
@@ -135,7 +135,7 @@ async function render() {
   if (S.authed === null) {
     try { const me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); S.authed = me.ok; }
     catch (e) { app.replaceChildren(h("div", { class: "center" }, h("h2", {}, "Laptop offline"),
-      h("p", { class: "muted" }, "Make sure the laptop is on, OnDaGo Editor is running and you're connected (Tailscale / Wi-Fi)."),
+      h("p", { class: "muted" }, "Make sure the laptop is on, jamrig_JM is running and you're connected (Tailscale / Wi-Fi)."),
       h("button", { class: "btn", onclick: () => location.reload() }, "Try again"))); setDev("off"); return; }
   }
   const pair = new URLSearchParams(location.hash.split("?")[1] || "").get("pair") || (location.hash.match(/pair=([A-Z0-9]+)/) || [])[1];
@@ -198,7 +198,7 @@ async function loadStatus() {
   try { S.status = await api("GET", "/api/status"); for (const t of S.status.tasks) S.tasks[t.job] = S.tasks[t.job] && S.tasks[t.job].id > t.id ? S.tasks[t.job] : t;
     setDev(S.status.busy ? "busy" : "on", S.status.device + (S.status.gpu ? " · " + S.status.gpu.replace("NVIDIA GeForce ", "") : ""));
     if (S.status.restart_needed && !S.warnedRestart) { S.warnedRestart = true;
-      toast("OnDaGo on your laptop was updated: quit it completely and open it again to use the new version.", true, 9000); } }
+      toast("jamrig_JM on your laptop was updated: quit it completely and open it again to use the new version.", true, 9000); } }
   catch (e) { if (e.status !== 401) toast(e.message, true); }
 }
 
@@ -211,7 +211,7 @@ function viewLogin() {
   };
   pw.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
   return h("div", { class: "login" },
-    h("img", { src: "/static/icon-512.png", alt: "" }), h("h1", {}, "OnDaGo Editor"),
+    h("img", { src: "/static/icon-512.png", alt: "" }), h("h1", {}, "jamrig_JM"),
     h("p", { class: "muted" }, "Edit on the go. Your laptop does the heavy lifting."),
     h("div", { class: "card", style: "text-align:left" }, h("label", { class: "f" }, "Password"), pw,
       h("button", { class: "btn primary big", style: "margin-top:12px", onclick: go }, "Log in")),
@@ -348,7 +348,7 @@ function clipOptions() {
     sel(String(o[k] ?? choices[0][0]), choices, v => { o[k] = /^\d+$/.test(v) ? Number(v) : v; }));
   if (o.clips_count === undefined || o.clips_count === null) o.clips_count = 6;
   return h("div", {},
-    h("p", { class: "small muted", style: "margin-top:0" }, "For streams, gameplay and long videos: OnDaGo finds the moments worth posting (big reactions, loud action, great lines), rates each one and cuts it in your video's resolution - plus a 9:16 Reel version with captions."),
+    h("p", { class: "small muted", style: "margin-top:0" }, "For streams, gameplay and long videos: jamrig_JM finds the moments worth posting (big reactions, loud action, great lines), rates each one and cuts it in your video's resolution - plus a 9:16 Reel version with captions."),
     row("How many", "clips_count", [["3", "Up to 3"], ["6", "Up to 6"], ["10", "Up to 10"], ["15", "Up to 15"]]),
     row("Reel version", "clips_vertical", [["blur", "9:16, blurred background"], ["crop", "9:16, centre crop"], ["none", "Original size only"]]),
     h("div", { class: "opt" }, h("div", { class: "lbl" }, "Captions on the Reel versions"), sw(o.captions, v => { o.captions = v; })));
@@ -557,7 +557,7 @@ async function uploadFile(file, onprog) {
   };
   onprog(0, `Connecting to your laptop… ${route()}`);
   if (!local() && S.net.same) toast("You're on the laptop's Wi-Fi, but this upload goes through the internet (slower). " +
-    "On Windows, open OnDaGo → Phone app → 'Allow through firewall', then reopen this page.", true, 9000);
+    "On Windows, open jamrig_JM → Phone app → 'Allow through firewall', then reopen this page.", true, 9000);
   const init = await call("POST", "/api/uploads", { name: file.name, size: file.size, key });
   const id = init.id;
   if (init.done) { onprog(1, "Already on the laptop"); return id; }
@@ -641,7 +641,7 @@ async function startEdit() {
       const msg = h("div", { class: "small muted", style: "margin-top:6px" }, "Starting upload…");
       box.replaceChildren(h("div", { class: "card" }, h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:0" }, "Uploading to your laptop"), pct),
         h("div", { class: "bar", style: "margin-top:10px" }, bar), msg,
-        h("p", { class: "small muted" }, "Keep OnDaGo open on screen until this finishes: an iPhone pauses uploads when you switch apps or lock the phone. It continues by itself when you come back, and if you close it, tap Start again - it resumes where it left off.")));
+        h("p", { class: "small muted" }, "Keep jamrig_JM open on screen until this finishes: an iPhone pauses uploads when you switch apps or lock the phone. It continues by itself when you come back, and if you close it, tap Start again - it resumes where it left off.")));
       box.scrollIntoView({ behavior: "smooth", block: "center" });
       const fs = S.pick.files, ids = [];
       const total = fs.reduce((a, f) => a + f.size, 0);
@@ -966,7 +966,7 @@ function viewSettings() {
     (() => {
       const k = h("input", { type: "password", placeholder: st.video_keys ? "Key saved - paste a new one to replace" : "Paste your free Pixabay API key" });
       return h("div", { class: "card" },
-        h("p", { class: "small muted", style: "margin-top:0" }, "Free key, takes a minute: sign up at ", h("a", { href: "https://pixabay.com/api/docs/", target: "_blank", rel: "noopener" }, "pixabay.com/api/docs"), ", log in, and your key is shown on that page. Then OnDaGo picks real video clips for you automatically."),
+        h("p", { class: "small muted", style: "margin-top:0" }, "Free key, takes a minute: sign up at ", h("a", { href: "https://pixabay.com/api/docs/", target: "_blank", rel: "noopener" }, "pixabay.com/api/docs"), ", log in, and your key is shown on that page. Then jamrig_JM picks real video clips for you automatically."),
         k, h("button", { class: "btn", style: "margin-top:10px", onclick: async () => {
           if (!k.value.trim()) return;
           try { await api("PUT", "/api/keys", { pixabay_key: k.value.trim() }); k.value = ""; toast("Pixabay key saved"); await loadStatus(); $("#app").replaceChildren(viewSettings()); }

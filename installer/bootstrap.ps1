@@ -1,4 +1,4 @@
-# OnDaGo Editor - one-click installer (Windows 10/11, NVIDIA GPU recommended)
+# jamrig_JM - one-click installer (Windows 10/11, NVIDIA GPU recommended)
 # Installs everything INSIDE this folder: uv, Python 3.11, venv, PyTorch (CUDA), FFmpeg, Ollama, all models.
 # Safe to re-run: finished steps are skipped. No admin rights needed.
 param(
@@ -54,7 +54,7 @@ function Expand-Zip([string]$Zip, [string]$Dest) {
     if ($LASTEXITCODE -ne 0) { Expand-Archive -Force -Path $Zip -DestinationPath $Dest }
 }
 
-Write-Host "OnDaGo Editor installer" -ForegroundColor Magenta
+Write-Host "jamrig_JM installer" -ForegroundColor Magenta
 Write-Host "Install folder: $Root"
 if ($Root -match '\s') { Warn "Install path contains a space. If anything fails, move this folder to e.g. C:\OnDaGo and re-run." }
 if ($Root.Length -gt 60) { Warn "Install path is long. If you see path errors, move this folder to e.g. C:\OnDaGo and re-run." }
@@ -222,7 +222,7 @@ try {
     $ws = New-Object -ComObject WScript.Shell
     $desk = [Environment]::GetFolderPath("Desktop")
     Remove-Item (Join-Path $desk "AutoEdit Studio.lnk") -ErrorAction SilentlyContinue   # old name
-    $lnk = $ws.CreateShortcut((Join-Path $desk "OnDaGo Editor.lnk"))
+    $lnk = $ws.CreateShortcut((Join-Path $desk "jamrig_JM.lnk"))
     $lnk.TargetPath = Join-Path $Venv "Scripts\pythonw.exe"
     $lnk.Arguments = "-m app.main"
     $lnk.WorkingDirectory = $Root

@@ -229,7 +229,7 @@ def _nvenc_reason(err: str) -> str:
     best = best or next((ln for ln in lines if "nvenc" in ln.lower()), None) or (lines[0] if lines else "unknown error")
     low = best.lower()
     if "required" in low and ("api" in low or "driver" in low):
-        best += "  -> update your NVIDIA driver (GeForce Experience / nvidia.com/drivers), then restart OnDaGo"
+        best += "  -> update your NVIDIA driver (GeForce Experience / nvidia.com/drivers), then restart jamrig_JM"
     elif "cannot load" in low or "nvcuda" in low or "nvencodeapi" in low:
         best += "  -> NVIDIA driver not found: install/update the NVIDIA driver"
     return best[:400]

@@ -335,7 +335,7 @@ NAV = [("create", "✨   New edit"), ("projects", "🗂   Projects"), ("review",
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"OnDaGo Editor {VERSION}")
+        self.setWindowTitle(f"jamrig_JM {VERSION}")
         ico = ROOT / "app" / "gui" / "icon.ico"
         png = ROOT / "app" / "remote" / "static" / "icon-512.png"
         self.icon = QIcon(str(png if sys.platform == "darwin" and png.exists() else ico)) if (ico.exists() or png.exists()) \
@@ -361,7 +361,7 @@ class MainWindow(QMainWindow):
         sv = QVBoxLayout(side)
         sv.setContentsMargins(14, 18, 14, 14)
         sv.setSpacing(4)
-        brand = QLabel("OnDaGo")
+        brand = QLabel("jamrig_JM")
         brand.setObjectName("brand")
         sv.addWidget(brand)
         self.nav: dict[str, QPushButton] = {}
@@ -487,7 +487,7 @@ class MainWindow(QMainWindow):
                 self.review.load(Job(self.review.job.dir))
             if self.tray and not self.isVisible():
                 result = tr("finished" if t["state"] == "done" else "failed", self.ui_language)
-                self.tray.showMessage("OnDaGo", f"{t.get('label')} {result}", self.icon, 5000)
+                self.tray.showMessage("jamrig_JM", f"{t.get('label')} {result}", self.icon, 5000)
 
     def open_job(self, job: Job, focus: str | None = None):
         self.current_job = job
@@ -507,9 +507,9 @@ class MainWindow(QMainWindow):
         want = on and QSystemTrayIcon.isSystemTrayAvailable()
         if want and self.tray is None:
             self.tray = QSystemTrayIcon(self.icon, self)
-            self.tray.setToolTip(tr("OnDaGo Editor - phone app on", self.ui_language))
+            self.tray.setToolTip(tr("jamrig_JM - phone app on", self.ui_language))
             m = QMenu()
-            a_open = QAction(tr("Open OnDaGo", self.ui_language), m)
+            a_open = QAction(tr("Open jamrig_JM", self.ui_language), m)
             a_open.triggered.connect(self.show_front)
             a_copy = QAction(tr("Copy phone link", self.ui_language), m)
             a_copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(get_server().best_url()))
@@ -539,9 +539,9 @@ class MainWindow(QMainWindow):
             self.hide()
             if not self._tray_hint:
                 self._tray_hint = True
-                hint = "Click the OnDaGo icon in the menu bar to quit." if sys.platform == "darwin" else \
+                hint = "Click the jamrig_JM icon in the menu bar to quit." if sys.platform == "darwin" else \
                     "Right-click the tray icon to quit."
-                self.tray.showMessage(tr("OnDaGo keeps running", self.ui_language),
+                self.tray.showMessage(tr("jamrig_JM keeps running", self.ui_language),
                                       tr("Your phone can still reach it. ", self.ui_language) +
                                       tr(hint, self.ui_language), self.icon, 6000)
             return
@@ -566,7 +566,7 @@ def run(background: bool = False):
 
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     app = QApplication(sys.argv)
-    app.setApplicationName("OnDaGo Editor")
+    app.setApplicationName("jamrig_JM")
     app.setStyleSheet(QSS)
     # one OnDaGo at a time: a second launch just brings the first one to the front
     key = "OnDaGoEditor-" + hashlib.md5(str(ROOT).lower().encode()).hexdigest()[:10]
@@ -594,7 +594,7 @@ def run(background: bool = False):
         app.applicationStateChanged.connect(
             lambda st: w.show_front() if st == Qt.ApplicationActive and not w.isVisible() else None)
     if background and w.tray is not None:
-        w.tray.showMessage(tr("OnDaGo is running", w.ui_language),
+        w.tray.showMessage(tr("jamrig_JM is running", w.ui_language),
                            tr("The phone app is on. Open me from the tray icon.", w.ui_language), w.icon, 5000)
     else:
         w.show()

@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist ".venv\Scripts\pythonw.exe" (
-  echo OnDaGo Editor is not installed yet. Running install.bat ...
+  echo jamrig_JM is not installed yet. Running install.bat ...
   call "%~dp0install.bat"
   exit /b
 )

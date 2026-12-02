@@ -1,4 +1,4 @@
-"""Settings -> Phone & remote: run OnDaGo from your phone (Android / iPhone / any browser), from anywhere."""
+"""Settings -> Phone & remote: run jamrig_JM from your phone (Android / iPhone / any browser), from anywhere."""
 from __future__ import annotations
 
 import sys
@@ -163,7 +163,7 @@ class RemoteTab(QScrollArea):
         g = QGroupBox("Same Wi-Fi: direct, fast, no internet data")
         f = QFormLayout(g)
         f.addRow(_muted("When your phone is on the same Wi-Fi/router as this laptop, uploads and videos go straight "
-                        "between them. " + ("If macOS asks whether OnDaGo (Python) may accept incoming network "
+                        "between them. " + ("If macOS asks whether jamrig_JM (Python) may accept incoming network "
                                             "connections, click Allow." if MAC else
                                             "Windows blocks this if the Wi-Fi is set to 'Public' or no firewall rule "
                                             "exists.")))
@@ -183,9 +183,9 @@ class RemoteTab(QScrollArea):
         osname = "your Mac" if MAC else "Windows"
         self.c_awake = QCheckBox(f"Don't let {osname} sleep while the phone app is on")
         self.c_awake.setChecked(bool(s.get("keep_awake", True)))
-        self.c_auto = QCheckBox("Start OnDaGo in the background when I log in" + ("" if MAC else " to Windows"))
+        self.c_auto = QCheckBox("Start jamrig_JM in the background when I log in" + ("" if MAC else " to Windows"))
         self.c_auto.setChecked(net.autostart_enabled() or bool(s.get("start_with_windows")))
-        self.c_tray = QCheckBox("Closing the window keeps OnDaGo running in the " + ("menu bar" if MAC else "tray"))
+        self.c_tray = QCheckBox("Closing the window keeps jamrig_JM running in the " + ("menu bar" if MAC else "tray"))
         self.c_tray.setChecked(bool(s.get("close_to_tray", True)))
         for c in (self.c_awake, self.c_auto, self.c_tray):
             f.addRow(c)
@@ -308,7 +308,7 @@ class RemoteTab(QScrollArea):
                 return
             if r == QMessageBox.Yes:
                 make_private = [n["alias"] for n in pub]
-        msg = tr("Windows will now ask for admin permission once, to allow ", self.win.ui_language) + "OnDaGo" + \
+        msg = tr("Windows will now ask for admin permission once, to allow ", self.win.ui_language) + "jamrig_JM" + \
               tr("'s port on Private networks", self.win.ui_language) + \
               (tr(" and mark your Wi-Fi Private.", self.win.ui_language) if make_private else ".")
         QMessageBox.information(self, tr("Windows will ask", self.win.ui_language), msg)
@@ -319,7 +319,7 @@ class RemoteTab(QScrollArea):
 
     def test_ntfy(self):
         cfg = {**settings_mod.load(), "ntfy_topic": self.ntfy.text().strip()}
-        ok = net.notify(cfg, "OnDaGo test", tr("Notifications work! You'll hear from me when an edit is ready.", self.win.ui_language),
+        ok = net.notify(cfg, "jamrig_JM test", tr("Notifications work! You'll hear from me when an edit is ready.", self.win.ui_language),
                         click=self.server.best_url() if self.server.running() else "")
         QMessageBox.information(self, tr("ntfy test", self.win.ui_language),
                                 tr("Sent - check your phone.", self.win.ui_language) if ok else

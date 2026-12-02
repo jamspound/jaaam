@@ -1,4 +1,4 @@
-"""OnDaGo Remote: edit from your phone (Android / iPhone / any browser) while the laptop does the work.
+"""jamrig_JM Remote: edit from your phone (Android / iPhone / any browser) while the laptop does the work.
 
 The desktop app (or `python -m app.server`) runs this FastAPI server in a background thread. The phone gets a
 small installable web app (PWA) from it. Everything heavy runs on the laptop through the shared task queue."""
@@ -37,7 +37,7 @@ MAX_CHUNK = 16 * 1024 * 1024
 
 
 def _code_stamp() -> float:
-    """Newest modification time of OnDaGo's own code (app/**/*.py)."""
+    """Newest modification time of jamrig_JM's own code (app/**/*.py)."""
     root = Path(__file__).resolve().parents[1]
     try:
         return max(f.stat().st_mtime for f in root.rglob("*.py"))
@@ -50,7 +50,7 @@ _restart_cache = [0.0, False]
 
 
 def restart_needed() -> bool:
-    """True when OnDaGo's files were updated after it started: Python keeps running the old code until the whole
+    """True when jamrig_JM's files were updated after it started: Python keeps running the old code until the whole
     app is quit and reopened (turning only the phone app off and on is not enough)."""
     now = time.time()
     if now - _restart_cache[0] > 15:
@@ -204,7 +204,7 @@ class RemoteServer:
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 s.bind((host, self.port))
         except OSError:
-            return False, f"Port {self.port} is already in use (is OnDaGo already running?)."
+            return False, f"Port {self.port} is already in use (is jamrig_JM already running?)."
         app = create_app(self)
         config = uvicorn.Config(app, host=host, port=self.port, log_level="warning", access_log=False, log_config=None,
                                 timeout_keep_alive=30, proxy_headers=False, lifespan="off")
@@ -229,7 +229,7 @@ class RemoteServer:
             threading.Thread(target=self._ts_serve, daemon=True).start()
         self.log(f"Phone app running on port {self.port}")
         if restart_needed():
-            self.log("OnDaGo was updated while it was open. Quit OnDaGo completely and open it again - turning only "
+            self.log("jamrig_JM was updated while it was open. Quit jamrig_JM completely and open it again - turning only "
                      "the phone app off and on keeps running the old version.")
         return True, "started"
 
@@ -256,7 +256,7 @@ class RemoteServer:
     def _on_public_url(self, url: str):
         self.public_url = url
         cfg = settings.load()
-        net.notify(cfg, "OnDaGo is online", f"Open your editor: {url}", click=url, tags="link")
+        net.notify(cfg, "jamrig_JM is online", f"Open your editor: {url}", click=url, tags="link")
 
     # ------------------------------------------------------------ info
     def urls(self) -> dict:
@@ -374,7 +374,7 @@ def job_detail(job: Job) -> dict:
 
 # ================================================================== app
 def create_app(server: RemoteServer) -> FastAPI:
-    app = FastAPI(title="OnDaGo Remote", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="jamrig_JM Remote", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
     def authed(req: Request) -> bool:
         tok = req.cookies.get(COOKIE)
@@ -600,7 +600,7 @@ def create_app(server: RemoteServer) -> FastAPI:
         dirs, files = [], []
         try:
             for e in sorted(d.iterdir(), key=lambda e: e.name.lower()):
-                if e.name.startswith(".") or e.name.endswith("_OnDaGo"):
+                if e.name.startswith(".") or e.name.endswith("_jamrig_JM"):
                     continue
                 try:
                     if e.is_dir():

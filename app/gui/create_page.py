@@ -175,7 +175,7 @@ class CreateTab(QScrollArea):
         self.last_job: Job | None = None
 
         col.addWidget(label("New edit", "h1"))
-        col.addWidget(label("Drop a raw recording. OnDaGo cuts it, adds captions, B-roll and doodles, and makes a "
+        col.addWidget(label("Drop a raw recording. jamrig_JM cuts it, adds captions, B-roll and doodles, and makes a "
                             "YouTube video and a Reel.", "muted", True))
 
         # ---- source
@@ -238,7 +238,7 @@ class CreateTab(QScrollArea):
         self.make = combo([("✨  An edited video (YouTube + Reel)", "edit"),
                            ("✂️  The best clips from a long video / stream", "clips")], s.get("make", "edit"))
         self.make.setMinimumWidth(330)
-        self.make.setToolTip("Best clips: for streams, gameplay and long recordings. OnDaGo finds the moments worth "
+        self.make.setToolTip("Best clips: for streams, gameplay and long recordings. jamrig_JM finds the moments worth "
                              "posting (big reactions, loud and action-packed parts, great lines), rates them, and cuts "
                              "each one in the same resolution as your video, plus a 9:16 Reel version.")
         self.make.currentIndexChanged.connect(self._make_changed)

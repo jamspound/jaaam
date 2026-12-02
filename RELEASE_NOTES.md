@@ -1,4 +1,4 @@
-## OnDaGo Editor v2.3.0: best clips from streams, unfinished sentences, multi-clip edits
+## jamrig_JM v2.3.0: best clips from streams, unfinished sentences, multi-clip edits
 
 **✂️ Best clips from long videos and game streams**
 - New "Make: The best clips" (desktop) / "✂️ Best clips" (phone). Drop a stream VOD (GTA, Valorant, anything),
@@ -38,7 +38,7 @@
 - New "Licence: Public domain / CC0 only" option. Every clip's licence and link is saved in
   "<video>_broll_licenses.txt" next to the export and credited in the YouTube description.
 
-## OnDaGo Editor v2.2.0: titles behind you, real tutorial editing, faster phone uploads
+## jamrig_JM v2.2.0: titles behind you, real tutorial editing, faster phone uploads
 
 **🎬 Big titles behind you**
 - Some pop-up texts now become big bold titles that appear BEHIND you: your head and shoulders stay in front
@@ -67,7 +67,7 @@
 - A warning appears when the phone is on the laptop's Wi-Fi but the upload goes through the internet
   (on Windows usually the firewall: Phone app tab -> Allow through firewall).
 
-## OnDaGo Editor v2.1.1: fast, reliable phone uploads on iPhone
+## jamrig_JM v2.1.1: fast, reliable phone uploads on iPhone
 
 - Uploads no longer wait for the laptop's reply to each piece. iPhone Safari on a direct Wi-Fi link often never
   delivers that reply, which made uploads crawl. The phone now confirms each piece with a tiny check and moves on
@@ -75,10 +75,10 @@
 - A piece that never arrives is re-sent after 6 s instead of waiting and shrinking; quick retries on Wi-Fi.
 - Keeps the iPhone screen from auto-locking during an upload (it pauses uploads when locked), and an upload
   paused in the background continues the moment you come back.
-- The laptop now tells you (phone + Log) when OnDaGo was updated but is still running the old version: quit it
+- The laptop now tells you (phone + Log) when jamrig_JM was updated but is still running the old version: quit it
   completely and reopen. Turning only the phone app off and on keeps the old code.
 
-## OnDaGo Editor v2.1.0: Vox-style explainers + "This computer" page
+## jamrig_JM v2.1.0: Vox-style explainers + "This computer" page
 
 ### What's new
 **📰 Vox-style explainer graphics**
@@ -92,7 +92,7 @@
 - Tips with one-click fixes (e.g. use the smaller editor model on 6 GB cards or 8 GB Macs), driver hints when the GPU encoder fails, and a "Copy report" button.
 - The same report is in the phone app's Settings and at the end of the installer.
 
-## OnDaGo Editor v2.0.0: edit from your phone + animated doodles
+## jamrig_JM v2.0.0: edit from your phone + animated doodles
 
 ### What's new
 **📱 Phone app: edit from anywhere**
@@ -133,7 +133,7 @@ Extract v2 over your v1 folder and run **`install.bat`** again. It only installs
 2. Extract to a short path, e.g. `C:\OnDaGo`.
 3. In PowerShell: `Get-ChildItem C:\OnDaGo -Recurse | Unblock-File`
 4. Run **`install.bat`**. The first run downloads about 35 GB of AI models; use `install.bat -Lite` to skip the 16 GB image model.
-5. Start **OnDaGo Editor** from the desktop shortcut. For the phone app, open the **Phone & remote** tab.
+5. Start **jamrig_JM** from the desktop shortcut. For the phone app, open the **Phone & remote** tab.
 
 **Requirements:** Windows 10/11 64-bit · NVIDIA GPU, 8 GB VRAM recommended (RTX 20-series or newer for every feature; GTX 10-series works without AI images and AI doodles) · driver 560+ · 16 GB RAM · ~45 GB free disk.
 

@@ -1,4 +1,4 @@
-"""'This computer' page: detects the graphics card / chip and shows, feature by feature, what OnDaGo can run here,
+"""'This computer' page: detects the graphics card / chip and shows, feature by feature, what jamrig_JM can run here,
 on which engine, how fast - and what isn't available (e.g. AI images on a Mac)."""
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class SystemPage(QScrollArea):
         top.addWidget(self.copy_btn)
         top.addWidget(self.again)
         self.lay.addLayout(top)
-        sub = _label("OnDaGo checks your graphics card and chip, then tells you what each part of the editor runs on "
+        sub = _label("jamrig_JM checks your graphics card and chip, then tells you what each part of the editor runs on "
                      "here - and what this computer can't do.", "muted")
         self.lay.addWidget(sub)
 
