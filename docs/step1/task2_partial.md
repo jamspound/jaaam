@@ -1,6 +1,6 @@
 # Task 2 — implementation checkpoint
 
-Commit: `pending`
+Commit: `9ec96764a7c4b467d750c257e4a49894529c0dcf`
 
 Implemented in the real `render_final()` path, with all four options disabled by default:
 
