@@ -203,9 +203,11 @@ def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_nam
     hook_text_color = _ass_color(palette.get("text", "#000000")) if content_theme else "&H00000000"
     hook_outline_color = _ass_color(palette.get("accent", "#E5FF00")) if content_theme else "&H0000E5FF"
     hook_back_color = _ass_color(palette.get("primary", "#000000"), 0x18) if content_theme else "&H00000000"
+    hook_ar_outline_color = hook_outline_color if content_theme else "&H00000000"
     size = int(W * (st.size_portrait if portrait else st.size_landscape))
     margin_v = int(H * (0.27 if portrait else 0.075))
     call_size = int(W * (0.095 if portrait else 0.058))
+    hook_ar_outline = max(2, int(call_size * 0.055)) if content_theme else 0
     call_margin = int(H * (0.17 if portrait else 0.07))
     outline = st.outline * W / 1080 * (1.0 if portrait else 0.75)
     kw = set() if style_name == "cinema" else {norm(k) for k in (keywords or []) if k}
@@ -228,7 +230,7 @@ Style: Hook,{cfam},{int(call_size * 0.9)},{hook_text_color},&H000000FF,{hook_out
     Style: CalloutAR,{afam},{call_size},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
     Style: CTAAR,{afam},{int(call_size * 0.95)},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,2,{int(W * 0.035)},{int(W * 0.035)},{int(H * (0.42 if portrait else 0.30))},1
     Style: CardAR,{afam},{int(W * (0.14 if portrait else 0.11))},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{int(W * 0.035)},{int(W * 0.035)},0,1
-    Style: HookAR,{afam},{int(call_size * 0.9)},{popup_color},{popup_color},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
+    Style: HookAR,{afam},{int(call_size * 0.9)},{popup_color},{popup_color},{hook_ar_outline_color},&H00000000,-1,0,0,0,100,100,0,0,1,{hook_ar_outline},0,8,{int(W * 0.035)},{int(W * 0.035)},{call_margin},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
