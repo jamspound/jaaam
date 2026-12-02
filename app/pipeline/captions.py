@@ -191,7 +191,8 @@ def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_nam
         st = replace(st, primary=_ass_color(palette.get("text", "#FFFFFF")),
                      highlight=_ass_color(content_theme.get("caption_highlight", "#FFFFFF")),
                      keyword=_ass_color(palette.get("accent", "#FFFFFF")),
-                     outline_col=_ass_color(palette.get("primary", "#000000")), word_highlight=True,
+                     outline_col=_ass_color(palette.get("primary", "#000000")),
+                     word_highlight=style_name != "cinema",
                      pop=st.pop if style_name != "cinema" else False)
     portrait = H > W
     fam, bold = font_family(st.font_file)
@@ -205,7 +206,8 @@ def build_ass(words: list[dict], callouts: list[dict], W: int, H: int, style_nam
     hook_back_color = _ass_color(palette.get("primary", "#000000"), 0x18) if content_theme else "&H00000000"
     hook_ar_outline_color = hook_outline_color if content_theme else "&H00000000"
     size = int(W * (st.size_portrait if portrait else st.size_landscape))
-    margin_v = int(H * (0.27 if portrait else 0.075))
+    margin_v = (int(H * (0.08 if portrait else 0.075)) if style_name == "cinema"
+                else int(H * (0.27 if portrait else 0.075)))
     call_size = int(W * (0.095 if portrait else 0.058))
     hook_ar_outline = max(2, int(call_size * 0.055)) if content_theme else 0
     call_margin = int(H * (0.17 if portrait else 0.07))
@@ -238,7 +240,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ev: list[str] = []
     if show_captions and words:
         max_words = st.max_words_port if portrait else st.max_words_land
-        max_chars = (84 if style_name == "cinema" else 18) if portrait else (84 if style_name == "cinema" else 34)
+        max_chars = (2 * (26 if portrait else 42) if style_name == "cinema"
+                     else (18 if portrait else 34))
         chunks = chunk_words(words, max_words, max_chars)
         for ci, ch in enumerate(chunks):
             c_start = ch[0]["s"]
@@ -248,12 +251,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 continue
             texts = [esc(w["w"].upper() if st.upper else w["w"]) for w in ch]
             rx = next((x for rs, re_, x in regions or [] if rs - 0.05 <= c_start < re_), None)
-            where = f"{{\\an2\\pos({rx},{H - margin_v})\\fs{int(size * 0.8)}}}" if rx is not None else ""
+            where = (f"{{\\an2\\pos({rx},{H - margin_v})\\fs{int(size * 0.8)}}}"
+                     if rx is not None and style_name != "cinema" else "")
             if not st.word_highlight:
                 body = " ".join(_kw(t, w, kw, st) for t, w in zip(texts, ch))
                 if style_name == "cinema":
-                    body = _wrap_phrase(" ".join(texts), 42)
-                ev.append(f"Dialogue: 0,{ts(c_start)},{ts(c_end)},Cap,,0,0,0,,{where}{_pop(st)}{body}")
+                    body = _wrap_phrase(" ".join(texts), 26 if portrait else 42)
+                motion = "" if style_name == "cinema" else _pop(st)
+                ev.append(f"Dialogue: 0,{ts(c_start)},{ts(c_end)},Cap,,0,0,0,,{where}{motion}{body}")
                 continue
             for i, w in enumerate(ch):
                 s = c_start if i == 0 else w["s"]
@@ -338,18 +343,17 @@ def _kw(text: str, w: dict, kw: set[str], st: Style) -> str:
 
 
 def _wrap_phrase(text: str, limit: int) -> str:
-    """Wrap subtitle phrases to at most two readable lines without splitting words."""
-    lines: list[str] = []
-    current = ""
-    for word in text.split():
-        if current and len(current) + 1 + len(word) > limit and len(lines) < 1:
-            lines.append(current)
-            current = word
-        else:
-            current = f"{current} {word}".strip()
-    if current:
-        lines.append(current)
-    return r"\N".join(lines[:2])
+    """Wrap a phrase into at most two balanced lines, keeping words intact."""
+    words = text.split()
+    if not words:
+        return ""
+    if len(" ".join(words)) <= limit or len(words) == 1:
+        return " ".join(words)
+    split = min(range(1, len(words)), key=lambda i: (
+        max(len(" ".join(words[:i])), len(" ".join(words[i:]))),
+        abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))),
+    ))
+    return r"\N".join((" ".join(words[:split]), " ".join(words[split:])))
 
 
 def _pop(st: Style) -> str:
