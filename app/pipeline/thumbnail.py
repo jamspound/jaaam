@@ -124,8 +124,10 @@ def blurred_bg(frame: Image.Image, size) -> Image.Image:
 
 def _thumbnail_font(default_file: str, size: int, text: str) -> ImageFont.FreeTypeFont:
     if has_arabic(text):
-        kwargs = {"layout_engine": ImageFont.Layout.RAQM} if HAS_RAQM else {}
-        return ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), max(8, int(size)), **kwargs)
+        if HAS_RAQM:
+            return ImageFont.truetype(str(font_path("ArefRuqaa-Bold.ttf")), max(8, int(size)),
+                                      layout_engine=ImageFont.Layout.RAQM)
+        return pil_font(default_file, size, text)
     return pil_font(default_file, size, text)
 
 

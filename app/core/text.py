@@ -1,6 +1,7 @@
 """Small Arabic-aware text helpers shared by the Pillow renderers."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from PIL import ImageFont, features
@@ -10,6 +11,7 @@ from .paths import BUNDLED_FONTS, FONTS
 ARABIC_RANGES = ((0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF),
                  (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
 HAS_RAQM = features.check_feature("raqm")
+_RESHAPING_IMPORT_WARNED = False
 
 
 def has_arabic(text: str) -> bool:
@@ -37,13 +39,19 @@ def pil_text_kwargs(text: str) -> dict:
 
 
 def pil_text_value(text: str) -> str:
+    global _RESHAPING_IMPORT_WARNED
     if not HAS_RAQM and has_arabic(text):
         try:
             import arabic_reshaper
             from bidi.algorithm import get_display
             return get_display(arabic_reshaper.reshape(text))
         except ImportError:
-            pass
+            if not _RESHAPING_IMPORT_WARNED:
+                logging.getLogger(__name__).warning(
+                    "Arabic reshaping is unavailable because arabic_reshaper or bidi could not be imported; "
+                    "rendering Arabic without RAQM may show disconnected letters."
+                )
+                _RESHAPING_IMPORT_WARNED = True
     return str(text)
 
 
